@@ -1,2 +1,70 @@
-# celluloid
-A full-stack film discovery and journaling platform featuring mood-based recommendations, multidimensional ratings, personalized cinematic profiles, and viewing analytics.
+# Celluloid
+
+**A film diary for people who choose what to watch by how they want to feel.**
+
+[Project charter](docs/project-charter.md) · [PDF edition](docs/project-charter.pdf) · [Development guide](CONTRIBUTING.md)
+
+> “I have 100 minutes. I want something dreamlike and a little unsettling. What should I watch?”
+
+Celluloid will turn a request like that into a shortlist using mood, pacing and runtime filters. After the credits, you can record how the film felt, revisit an earlier rating and see which kinds of films you keep coming back to.
+
+**Status · Sprint 0 — Foundation.** The GitHub repository, Jira integration and development conventions are in place. The next steps are to define requirements and prioritize the initial backlog. There is no runnable application or live deployment yet.
+
+## Planned experience
+
+| Feature | How it works |
+| --- | --- |
+| **Discover** | Choose up to three moods and set limits such as runtime and language. Each result explains why it fits. If nothing matches, you decide which filter to relax. |
+| **Film diary** | Save each viewing separately. A second screening can change your current rating while preserving your first impression. Notes are private by default. |
+| **Two ways to rate** | Enter a score like **8.9/10** or rate up to seven aspects with [fixed weights](docs/project-charter.md#rating-weights). An unrated viewing is valid too. |
+| **Taste Radar** | Compare the films you watch with the ones you rate **8.0 or higher**. Start with genres, then switch to moods. |
+| **Three Frames** | Tell a story through three images from one film or a still from each of three films. Pair them with a caption, favourites and collections on your profile. |
+
+A private profile stays searchable by name and handle. Visitors see a lock indicator, and the API withholds the profile details even when someone opens a direct link.
+
+## First end-to-end milestone
+
+The first implementation will follow one viewing from search to a saved diary entry.
+
+1. Sign in, search for a film by title and select the correct release.
+2. Log a viewing with a score of **8.9** and reload the diary.
+3. Change the score to **9.1** and reload again. The same entry should show the new score.
+4. Sign in as another member and verify that the private entry is inaccessible.
+
+A Playwright test will exercise this flow against the React client, Spring Boot API and PostgreSQL. The same journey will serve as a smoke test for the first AWS deployment.
+
+## Proposed architecture
+
+Celluloid will use a **modular monolith**. One Spring Boot application will contain separate modules for accounts, catalogue, discovery, diary, collections and profiles. Each module will separate HTTP handling, business rules and persistence.
+
+```mermaid
+flowchart TD
+    web["React and TypeScript"] -->|HTTPS| alb["Load balancer"]
+    alb -->|REST| api["Spring Boot on ECS Fargate"]
+    api -->|SQL| db[("PostgreSQL on Amazon RDS")]
+    api -->|"Film metadata"| tmdb["TMDB API"]
+```
+
+Title search will use The Movie Database (TMDB). Mood discovery will rank a smaller catalogue with manually reviewed tags. This lets a new member find a film before anyone else has rated it. Personal ratings, TMDB scores and the Celluloid community average will remain separate.
+
+### Planned stack
+
+| Area | Tools and responsibilities |
+| --- | --- |
+| Web | React, TypeScript, Vite, Tailwind CSS, shadcn/ui and TanStack Query |
+| API | Java 21, Spring Boot, Spring Security, Maven and OpenAPI |
+| Data | PostgreSQL, Spring Data JPA and Flyway migrations |
+| Testing | Playwright for user journeys, Vitest and React Testing Library for components, JUnit and Testcontainers for service and database behaviour |
+| Delivery | Docker Compose for local development, GitHub Actions for CI/CD, Amazon ECR for container images and Terraform for AWS infrastructure |
+| Operations | ECS on Fargate, RDS for PostgreSQL and CloudWatch. Kubernetes manifests will be tested locally with Minikube. |
+
+## Roadmap
+
+| Phase | Outcome |
+| --- | --- |
+| **Foundation · current** | Establish the workflow, document scope, define acceptance criteria and prioritize the backlog. |
+| **First deployment** | Build the diary journey, automate checks and verify it on AWS after reviewing costs. |
+| **Discovery and profiles** | Add detailed ratings, curated filters, watchlists, collections, profile controls and Taste Radar. |
+| **Version 1.0** | Verify accessibility, privacy, backup restoration and rollback. Publish release notes and an operations guide. |
+
+The [project charter](docs/project-charter.md#release-criteria-and-approval) defines the release checks. The [development guide](CONTRIBUTING.md) covers repository layout, Jira keys, branch naming and pull request reviews.
