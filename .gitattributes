@@ -1,0 +1,18 @@
+# Normalize text to LF across Windows, macOS and Linux.
+* text=auto eol=lf
+*.sh text eol=lf
+mvnw text eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Keep common binary assets byte-for-byte intact.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.woff2 binary
+*.jar binary
+*.zip binary
