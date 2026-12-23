@@ -1,0 +1,54 @@
+# Local configuration and credentials. Examples must contain placeholders only.
+.env
+.env.*
+!.env.example
+!.env.*.example
+application-local.properties
+application-local.yml
+application-local.yaml
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+.aws/
+.kube/
+
+# Node, Vite and TypeScript
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+.eslintcache
+
+# Java and Maven
+target/
+*.class
+
+# Tests, coverage and local browser sessions
+coverage/
+.nyc_output/
+playwright-report/
+blob-report/
+test-results/
+**/playwright/.auth/
+
+# Terraform state, plans and private variables. Commit .terraform.lock.hcl.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+
+# Editors, logs and operating systems
+.idea/
+*.iml
+.vscode/
+*.log
+.DS_Store
+Thumbs.db
+Desktop.ini
