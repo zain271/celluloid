@@ -83,6 +83,16 @@ Quick mode accepts a score from 0.0 to 10.0 in tenths. Breakdown mode applies fi
 
 ### Rating weights
 
+| Aspect | Fixed weight |
+| --- | ---: |
+| Personal impact | 25% |
+| Story and writing | 20% |
+| Direction and pacing | 15% |
+| Cinematography and design | 15% |
+| Performances | 10% |
+| Sound and music | 10% |
+| Characters | 5% |
+
 The info button shows these fixed weights. Multiply each score by its weight, then divide the sum by the total weight of the scored aspects. Score at least one aspect.
 
 Round once to one decimal. Reserve the gold glow for an unrounded 10.0.
