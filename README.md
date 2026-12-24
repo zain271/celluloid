@@ -8,7 +8,7 @@
 
 Celluloid will turn a request like that into a shortlist using mood, pacing and runtime filters. After the credits, you can record how the film felt, revisit an earlier rating and see which kinds of films you keep coming back to.
 
-**Status · Sprint 0 — Foundation.** The GitHub repository, Jira integration and development conventions are in place. The [release requirements](docs/requirements.md) define the first diary journey and the checks for version 1.0. The [first sprint](docs/product-backlog.md#sprint-1) focuses on the private diary flow, data model and API contract. There is no runnable application or live deployment yet.
+**Status · Sprint 1 — Architecture and design.** The GitHub repository, Jira integration and development conventions are in place. The [release requirements](docs/requirements.md) define the first diary journey and the checks for version 1.0. The [first sprint](docs/product-backlog.md#sprint-1) focuses on the private diary flow, data model and API contract. There is no runnable application or live deployment yet.
 
 ## Planned experience
 
@@ -23,6 +23,8 @@ Celluloid will turn a request like that into a shortlist using mood, pacing and 
 A private profile stays searchable by name and handle. Visitors see a lock indicator, and the API withholds the profile details even when someone opens a direct link.
 
 ## First end-to-end milestone
+
+Explore the [interactive diary wireframes](docs/design/private-diary/README.md) and test the private viewing flow with sample data.
 
 The first implementation will follow one viewing from search to a saved diary entry.
 
