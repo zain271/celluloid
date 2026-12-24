@@ -2,13 +2,13 @@
 
 **A film diary for people who choose what to watch by how they want to feel.**
 
-[Project charter](docs/project-charter.md) · [PDF edition](docs/project-charter.pdf) · [Requirements](docs/requirements.md) · [Development guide](CONTRIBUTING.md)
+[Project charter](docs/project-charter.md) · [PDF edition](docs/project-charter.pdf) · [Requirements](docs/requirements.md) · [Product backlog](docs/product-backlog.md) · [Development guide](CONTRIBUTING.md)
 
 > “I have 100 minutes. I want something dreamlike and a little unsettling. What should I watch?”
 
 Celluloid will turn a request like that into a shortlist using mood, pacing and runtime filters. After the credits, you can record how the film felt, revisit an earlier rating and see which kinds of films you keep coming back to.
 
-**Status · Sprint 0 — Foundation.** The GitHub repository, Jira integration and development conventions are in place. The [release requirements](docs/requirements.md) define the first diary journey and the checks for version 1.0. Prioritizing the backlog comes next. There is no runnable application or live deployment yet.
+**Status · Sprint 0 — Foundation.** The GitHub repository, Jira integration and development conventions are in place. The [release requirements](docs/requirements.md) define the first diary journey and the checks for version 1.0. The [first sprint](docs/product-backlog.md#sprint-1) focuses on the private diary flow, data model and API contract. There is no runnable application or live deployment yet.
 
 ## Planned experience
 
