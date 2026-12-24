@@ -2,7 +2,7 @@
 
 **A film diary for people who choose what to watch by how they want to feel.**
 
-[Project charter](docs/project-charter.md) · [PDF edition](docs/project-charter.pdf) · [Requirements](docs/requirements.md) · [Product backlog](docs/product-backlog.md) · [Development guide](CONTRIBUTING.md)
+[Project charter](docs/project-charter.md) · [PDF edition](docs/project-charter.pdf) · [Requirements](docs/requirements.md) · [Product backlog](docs/product-backlog.md) · [Architecture](docs/architecture/README.md) · [Development guide](CONTRIBUTING.md)
 
 > “I have 100 minutes. I want something dreamlike and a little unsettling. What should I watch?”
 
@@ -36,6 +36,10 @@ The first implementation will follow one viewing from search to a saved diary en
 A [Playwright test](docs/requirements.md#first-milestone) will exercise this flow against the React client, Spring Boot API and PostgreSQL. The same journey will serve as a smoke test for the first AWS deployment.
 
 ## Proposed architecture
+
+A film, a viewing and a save request have separate identities. This lets a member log two screenings on the same day while a retried request still produces one entry.
+
+[System and container diagrams](docs/architecture/README.md) · [PostgreSQL data model](docs/architecture/data-model.md) · [Architecture decisions](docs/architecture/README.md#decision-records)
 
 Celluloid will use a **modular monolith**. One Spring Boot application will contain separate modules for accounts, catalogue, discovery, diary, collections and profiles. Each module will separate HTTP handling, business rules and persistence.
 
