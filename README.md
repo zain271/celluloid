@@ -2,7 +2,7 @@
 
 **A film diary for people who choose what to watch by how they want to feel.**
 
-[Project charter](docs/project-charter.md) · [PDF edition](docs/project-charter.pdf) · [Requirements](docs/requirements.md) · [Product backlog](docs/product-backlog.md) · [Architecture](docs/architecture/README.md) · [Development guide](CONTRIBUTING.md)
+[Project charter](docs/project-charter.md) · [PDF edition](docs/project-charter.pdf) · [Requirements](docs/requirements.md) · [Product backlog](docs/product-backlog.md) · [Architecture](docs/architecture/README.md) · [API contract](docs/api/README.md) · [Development guide](CONTRIBUTING.md)
 
 > “I have 100 minutes. I want something dreamlike and a little unsettling. What should I watch?”
 
@@ -33,7 +33,7 @@ The first implementation will follow one viewing from search to a saved diary en
 3. Change the score to **9.1** and reload again. The same entry should show the new score.
 4. Sign in as another member and verify that the private entry is inaccessible.
 
-A [Playwright test](docs/requirements.md#first-milestone) will exercise this flow against the React client, Spring Boot API and PostgreSQL. The same journey will serve as a smoke test for the first AWS deployment.
+The [OpenAPI contract](docs/api/openapi.yaml) defines the requests behind these steps. The [acceptance plan](docs/api/acceptance-tests.md) maps them to Playwright, Spring Boot and PostgreSQL checks. The same journey will serve as a smoke test for the first AWS deployment.
 
 ## Proposed architecture
 
