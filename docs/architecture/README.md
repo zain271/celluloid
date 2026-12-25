@@ -145,11 +145,8 @@ The owner-only diary path always filters by both identifiers. The response for a
 | [0002 · Diary access](decisions/0002-diary-access.md) | Why enforce ownership in the API and apply visibility before aggregation? |
 | [0003 · Film and viewing identity](decisions/0003-film-identity.md) | How can retries, edits and genuine rewatches behave differently? |
 
-## Handoff to CEL-16
+## API contract and verification
 
-Use the [first milestone](../requirements.md#first-milestone) as the contract walkthrough. The next ticket defines concrete paths, payloads and tests. Carry forward these distinctions.
+The [private diary contract](../api/README.md) defines session handling, catalogue lookup and owner-only viewing operations. The [OpenAPI document](../api/openapi.yaml) is the source of truth for paths, fields and status codes.
 
-- Search returns a provider film ID. Create returns a local viewing ID. Edit targets the viewing ID.
-- Decide the exact transport for the per-save key, the replay response and the conflict payload. Preserve the same key when resending an unchanged draft after a timeout.
-- Specify credentials, CSRF, validation, missing-session and inaccessible-entry responses. Never accept an owner ID as proof of identity.
-- Use two independent sessions in V-01. Test actual persisted state after a failed write, a replay and a rejected cross-account edit. Revisit score history in V-04.
+The [acceptance plan](../api/acceptance-tests.md) traces the same-title films, retry, rating correction and cross-account checks to specific operations. Use the session account for authorization and scope each create key to that account. A replay returns the current viewing without undoing later edits.
