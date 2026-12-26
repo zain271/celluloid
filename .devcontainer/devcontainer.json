@@ -1,0 +1,28 @@
+{
+  "name": "Celluloid",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "24",
+      "installYarnUsingApt": false
+    },
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "forwardPorts": [5173],
+  "portsAttributes": {
+    "5173": {
+      "label": "Celluloid",
+      "onAutoForward": "notify"
+    },
+    "8080": {
+      "onAutoForward": "ignore"
+    },
+    "5432": {
+      "onAutoForward": "ignore"
+    }
+  },
+  "remoteUser": "vscode"
+}
