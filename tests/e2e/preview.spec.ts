@@ -5,7 +5,7 @@ const ready = 'Spring Boot is connected to PostgreSQL.'
 test('the built preview reaches PostgreSQL through the API', async ({ page }) => {
   const response = page.waitForResponse('**/actuator/health/readiness')
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Celluloid' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'CEL-18 failure drill' })).toBeVisible()
   const health = await response
   expect(health.status()).toBe(200)
   expect(await health.json()).toEqual({ status: 'UP' })
