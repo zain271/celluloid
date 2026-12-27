@@ -6,6 +6,8 @@
 
 A viewer should be able to find a film for tonight, remember what they thought of it and decide what another person can see. All three journeys must work even when Celluloid has only one member.
 
+**Sprint 3 design update** · FR-31 supersedes the original charter’s grain toggle. The grain stays on as a subtle static texture. Refine layout and typography as each journey becomes usable.
+
 This specification defines expected behaviour and release checks. Implementation and test results will follow in separate pull requests.
 
 [First milestone](#first-milestone) · [Functional requirements](#functional-requirements) · [Worked examples](#worked-examples) · [Quality requirements](#quality-requirements) · [Verification plan](#verification-plan)
@@ -83,7 +85,7 @@ Each row defines a user-visible outcome and a way to decide whether it works. Us
 | FR-28 | Create Three Frames | Select three available frames from one film or one from each of three films. Permit a short caption. Offer available posters for missing backdrops. Explain incomplete selections and prevent publication until three valid images exist. |
 | FR-29 | Compare taste | Default Taste Radar to genres. Allow switching to moods. Compare distinct films watched with those rated at least 8.0 using the [radar calculation](#taste-radar). Show counts, sparse-data guidance and an equivalent text table. |
 | FR-30 | Summarize viewing | Show counts of viewings and unique films, viewing time, favourite genres and directors, rating distribution and monthly activity. Count each viewing for time and month. Flag missing runtimes. Rank genres and directors by distinct watched films. Count one current score per film in the distribution. |
-| FR-31 | Adjust appearance | Default to Midnight with deep navy, soft gold and restrained grain. Offer two alternate themes. Save app and profile styles separately. Disabling grain or enabling reduced motion overrides decorative effects, including on another member’s profile. |
+| FR-31 | Adjust appearance | Default to Midnight with deep navy, soft gold and restrained grain. Offer two alternate themes. Save app and profile styles separately. Use subtle static grain across themes without a toggle. Respect reduced motion on all pages, including visits to another member’s profile. |
 
 ### Visibility rules
 
@@ -152,7 +154,7 @@ The numerical targets below are initial engineering budgets for a solo project. 
 | ID | Quality | Release check |
 | --- | --- | --- |
 | NFR-01 | Accessibility | Target WCAG 2.2 AA. Run axe-core on the core journeys with zero unresolved serious or critical findings. Manually verify keyboard completion, visible focus, dialog focus return, contrast, error announcements, non-colour score labels and the radar alternative. Automated results alone cannot establish conformance. |
-| NFR-02 | Responsive layout | Complete the first milestone at 390 × 844 and 1440 × 900 CSS pixels. At 320 CSS pixels and at 200% desktop zoom, controls and text remain reachable without clipping or page-wide horizontal scrolling. Check reduced motion and grain off. |
+| NFR-02 | Responsive layout | Complete the first milestone at 390 × 844 and 1440 × 900 CSS pixels. At 320 CSS pixels and at 200% desktop zoom, controls and text remain reachable without clipping or page-wide horizontal scrolling. Check reduced motion and legibility over static grain. |
 | NFR-03 | Response time | In a warmed local Docker Compose environment with 300 curated films and 1,000 diary entries, run 100 requests per operation at five concurrent clients. Target p95 of 500 ms or less for diary reads and local discovery, 800 ms or less for viewing writes and zero unexpected failures. Record hardware. Exclude external calls. |
 | NFR-04 | Authorization | Check ownership and visibility on the server for every personal read, write and aggregate. Return 401 for unauthenticated protected actions, 403 for missing curator privileges and 404 for inaccessible private entries. Cross-account tests must show no leaked fields, counts or mutations. |
 | NFR-05 | Account protection | Use HTTPS in deployment, adaptive password hashing, secure HTTP-only session cookies and CSRF protection for cookie-authenticated writes. Expire reset tokens within 30 minutes. Rate-limit failed sign-ins and reset requests. In a test configuration of five attempts per minute, throttle the sixth request. Test expiration, replay, throttling, logout and missing CSRF tokens. |

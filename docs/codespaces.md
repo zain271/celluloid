@@ -2,7 +2,7 @@
 
 [Project overview](../README.md) · [Container definition](../.devcontainer/devcontainer.json) · [Windows setup](local-development.md)
 
-Use one two-core codespace for the project. All terminal examples below use Bash. The client and API run in the development container. Docker Compose runs PostgreSQL 17 in a separate container. No credentials or database are needed on the laptop.
+Use one two-core codespace for the project. All terminal examples below use Bash. The client and API run in the development container. Docker Compose runs PostgreSQL 17 and the Mailpit test inbox. No credentials or database are needed on the laptop.
 
 ## First start
 
@@ -24,7 +24,7 @@ Start each terminal at the repository root. Stop on any error.
 ```bash
 bash scripts/setup-local.sh
 git check-ignore .env
-docker compose up -d --wait db
+docker compose up -d --wait db mailpit
 cd backend
 ./mvnw clean verify && ./mvnw spring-boot:run
 ```
@@ -38,7 +38,7 @@ cd frontend
 npm ci && npm run build && npm run dev
 ```
 
-In **Ports**, open the forwarded address for **5173** with visibility set to **Private**. If missing, forward port 5173 manually. The Vite server accepts the specific Codespaces hostname and proxies the health requests over loopback. No need to publish 8080 or 5432. Confirm the green connection message and test **Check again**.
+In **Ports**, open **5173** for Celluloid and **8025** for Mailpit. Forward missing ports manually and keep both **Private**. Never publish the inbox. Vite proxies API and health requests on loopback. Leave 8080, 1025 and 5432 unforwarded. [Try account creation](accounts.md) or visit the app’s /status page to check the database connection.
 
 ### Terminal 3 — Persistence
 
@@ -51,6 +51,6 @@ The local smoke check confirms V1, inserts a unique film, restarts only the deve
 
 ## End and resume a session
 
-Stop the two foreground servers with Ctrl+C. Run `docker compose stop db` from the root. Commit and push work you want to keep. Use **Codespaces: Stop Codespace** in the command palette. Compute stops, stored data continues to count toward the monthly allowance. Review [billing](https://github.com/settings/billing) before starting additional codespaces.
+Stop the two foreground servers with Ctrl+C. Run `docker compose stop db mailpit` from the root. Commit and push work you want to keep. Use **Codespaces: Stop Codespace** in the command palette. Compute stops, stored data continues to count toward the monthly allowance. Review [billing](https://github.com/settings/billing) before starting additional codespaces.
 
-Resume the same codespace from [your codespaces](https://github.com/codespaces). Run `docker compose up -d --wait db` from the root, `./mvnw spring-boot:run` inside backend and `npm run dev` inside frontend. Repeat npm ci if the lockfile changed or dependencies are missing.
+Resume the same codespace from [your codespaces](https://github.com/codespaces). Run `docker compose up -d --wait db mailpit` from the root, `./mvnw spring-boot:run` inside backend and `npm run dev` inside frontend. Repeat npm ci if the lockfile changed or dependencies are missing.

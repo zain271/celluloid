@@ -33,6 +33,6 @@ echo '4/4  Chromium smoke tests'
   npm ci
   npx playwright install "$@" --only-shell chromium
 )
-docker compose up -d --wait --wait-timeout 90 db
+docker compose up -d --wait --wait-timeout 90 db mailpit
 (cd tests/e2e && npm test)
-echo 'PASS: all local checks completed. The Compose database is still running.'
+echo 'PASS: all local checks completed. PostgreSQL and the test inbox are still running.'

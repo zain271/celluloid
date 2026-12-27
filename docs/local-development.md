@@ -2,7 +2,7 @@
 
 [README](../README.md) · [Backlog](product-backlog.md) · [Schema design](architecture/data-model.md)
 
-The first runnable slice is a connection check. Vite forwards the browser's health requests to Spring Boot. The readiness response includes a real PostgreSQL query. No TMDB key, AWS account or sign-in is needed.
+Vite proxies requests to Spring Boot. Local account verification uses Mailpit. No mail credentials, TMDB key or AWS account are needed.
 
 ## Prerequisites
 
@@ -23,7 +23,7 @@ docker info --format '{{.ServerVersion}}'
 
 ```powershell
 .\scripts\setup-local.ps1
-docker compose up -d --wait db
+docker compose up -d --wait db mailpit
 Set-Location backend
 .\mvnw.cmd clean verify
 .\mvnw.cmd spring-boot:run
@@ -31,7 +31,7 @@ Set-Location backend
 
 The setup script creates an ignored root `.env` with three random local passwords. Running it again preserves existing settings. If scripts are restricted, copy [.env.example](../.env.example) to `.env` in the root and assign three different random alphanumeric passwords of at least 32 characters. Keep the file private. Never put these values in the frontend, logs or PR.
 
-Compose runs PostgreSQL 17 on loopback port 5432. On the first start, [roles.sql](../infrastructure/local/roles.sql) creates a migration role with schema permissions and a runtime role with limited access. Spring Boot reads `../.env` from the backend working directory. Flyway applies [V1](../backend/src/main/resources/db/migration/V1__create_films.sql) once. Add a new numbered migration for future schema changes.
+Compose runs PostgreSQL 17 on loopback port 5432. On the first start, [roles.sql](../infrastructure/local/roles.sql) creates a migration role with schema permissions and a runtime role with limited access. Spring Boot reads `../.env` from the backend working directory. Flyway applies [V1](../backend/src/main/resources/db/migration/V1__create_films.sql) and [V2](../backend/src/main/resources/db/migration/V2__create_accounts.sql) once. Add a new numbered migration for future schema changes.
 
 Wait for `Started CelluloidApplication`. Leave this terminal running. Maven verify runs the migration test against an isolated PostgreSQL container. See [continuous integration](continuous-integration.md) for browser and frontend checks.
 
@@ -44,7 +44,7 @@ npm.cmd run build
 npm.cmd run dev
 ```
 
-Open [the preview](http://127.0.0.1:5173). Look for **Spring Boot is connected to PostgreSQL.** Toggle film grain and select **Check again** to repeat the health request.
+Open [Celluloid](http://127.0.0.1:5173) and [try registration](accounts.md). Open [the status page](http://127.0.0.1:5173/status) and select **Check again** to repeat the health request.
 
 ## Terminal 3 — Verify persistence
 
@@ -63,13 +63,13 @@ Invoke-RestMethod http://127.0.0.1:8080/actuator/health/readiness
 docker compose exec -T db psql -U postgres -d celluloid -c "SELECT version, description, success FROM flyway_schema_history"
 ```
 
-The expected results are `UP` and a successful version 1. For an outage check, run `docker compose stop db`, then choose **Check again**. Liveness should stay up while readiness fails. Restore with `docker compose up -d --wait db` and retry. Stopping Spring Boot instead should show that the API cannot be reached.
+The expected results are `UP` and successful versions 1 and 2. For an outage check, run `docker compose stop db`, then choose **Check again**. Liveness should stay up while readiness fails. Restore with `docker compose up -d --wait db mailpit` and retry. Stopping Spring Boot instead should show that the API cannot be reached.
 
 ## Stop and resume
 
-Stop Vite and Spring Boot with Ctrl+C in their terminals. From the root, run `docker compose stop db`. The named volume retains the database. Avoid volume deletion unless you intend to erase all local data.
+Stop Vite and Spring Boot with Ctrl+C in their terminals. From the root, run `docker compose stop db mailpit`. The named volume retains the database. Avoid volume deletion unless you intend to erase all local data.
 
-Next time, run `docker compose up -d --wait db`, then start Spring Boot from `backend` and Vite from `frontend`. Repeat `npm.cmd ci` after a lockfile change.
+Next time, run `docker compose up -d --wait db mailpit`, then start Spring Boot from `backend` and Vite from `frontend`. Repeat `npm.cmd ci` after a lockfile change.
 
 ## Troubleshooting
 
