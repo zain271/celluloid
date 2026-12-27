@@ -33,7 +33,7 @@ The setup script creates an ignored root `.env` with three random local password
 
 Compose runs PostgreSQL 17 on loopback port 5432. On the first start, [roles.sql](../infrastructure/local/roles.sql) creates a migration role with schema permissions and a runtime role with limited access. Spring Boot reads `../.env` from the backend working directory. Flyway applies [V1](../backend/src/main/resources/db/migration/V1__create_films.sql) once. Add a new numbered migration for future schema changes.
 
-Wait for `Started CelluloidApplication`. Leave this terminal running. The Maven verify step checks the build. Automated regression tests are scheduled for B05.
+Wait for `Started CelluloidApplication`. Leave this terminal running. Maven verify runs the migration test against an isolated PostgreSQL container. See [continuous integration](continuous-integration.md) for browser and frontend checks.
 
 ## Terminal 2 — Web client
 
