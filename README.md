@@ -8,11 +8,11 @@
 
 Celluloid will turn a request like that into a shortlist using mood, pacing and runtime filters. After the credits, you can record how the film felt, revisit an earlier rating and see which kinds of films you keep coming back to.
 
-**Status · Sprint 2 — Local development and continuous integration.** The React preview checks Spring Boot and PostgreSQL connectivity. The first Flyway migration creates the film catalogue table. Account access, film search and diary entries are still planned.
+**Sprint 3 · Accounts and film search.** [Account access](docs/accounts.md) now works locally with email verification, private accounts, session sign-in and an optional mood preference. Film search and diary entries are upcoming.
 
 [CI and tests](docs/continuous-integration.md) · [Run in Codespaces](docs/codespaces.md) · [Run locally](docs/local-development.md) · [First migration](backend/src/main/resources/db/migration/V1__create_films.sql) · [Interactive diary wireframes](docs/design/private-diary/README.md)
 
-![Celluloid local preview with an illustrated lighthouse at sunset and a live database connection indicator](docs/images/local-preview.webp)
+![Celluloid sign-in screen beside an illustrated lighthouse at sunset](docs/images/local-preview.webp)
 
 ## Planned experience
 

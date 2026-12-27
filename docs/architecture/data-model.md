@@ -2,7 +2,7 @@
 
 [Architecture](README.md) · [Identity decision](decisions/0003-film-identity.md) · [SQL example](diary-example.sql)
 
-**Scope** · First private diary journey. This is a design reference ahead of Flyway implementation. A film is a catalogue record, a viewing is a personal event and a rating is an optional opinion about that event.
+**Scope** · First private diary journey. Flyway V1 and V2 implement films and accounts. Diary tables are planned. A film is a catalogue record, a viewing is a personal event and a rating is an optional opinion about that event.
 
 ## Entity relationships
 
@@ -20,6 +20,8 @@ erDiagram
         text password_hash
         timestamptz verified_at
         boolean profile_public
+        text mood
+        timestamptz onboarded_at
     }
     FILMS {
         bigint id PK
@@ -62,7 +64,7 @@ Use generated bigint identity keys for accounts, films and viewings. Keep the ex
 
 | Relation | Rules |
 | --- | --- |
-| `accounts` | Unique normalized email and handle. Normalize consistently on lookup and creation. Store an adaptive password hash. `verified_at` is nullable until verification. `profile_public` defaults to false. |
+| `accounts` | Unique normalized email and handle. Normalize consistently on lookup and creation. Store an adaptive password hash. Verification precedes insertion. Store the verification time, an optional mood and the time onboarding was completed or skipped. `profile_public` defaults to false. |
 | `films` | Unique positive `tmdb_id`. Require a nonblank display title. Year and positive runtime may be unknown. Title and year are descriptive, never keys. Restrict deletion while viewings reference a film. |
 | `save_receipts` | Primary key `(owner_id, request_id)`. The owner references `accounts.id`. Store a server-generated fingerprint of the normalized create payload and a server timestamp. No raw note or request body is retained in the receipt. |
 | `viewings` | Require owner, film, request, viewing date and creation time. The owner references `accounts.id`. A unique `(owner_id, request_id)` also references the receipt pair. The service cannot attach B’s entry to A’s receipt. |

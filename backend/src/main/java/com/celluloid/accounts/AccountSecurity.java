@@ -1,0 +1,67 @@
+package com.celluloid.accounts;
+
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+
+@Configuration
+class AccountSecurity {
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8();
+    }
+
+    @Bean
+    HttpSessionSecurityContextRepository sessions() {
+        return new HttpSessionSecurityContextRepository();
+    }
+
+    @Bean
+    SecurityFilterChain security(HttpSecurity http, HttpSessionSecurityContextRepository sessions)
+            throws Exception {
+        return http
+                .securityContext(context -> context.securityContextRepository(sessions))
+                .requestCache(cache -> cache.disable())
+                .logout(logout -> logout.disable())
+                .csrf(csrf -> csrf.csrfTokenRepository(new HttpSessionCsrfTokenRepository()))
+                .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/health/**", "/api/v1/session/csrf").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/session", "/api/v1/registration",
+                                "/api/v1/registration/code").permitAll()
+                        .requestMatchers("/api/v1/session", "/api/v1/preferences").authenticated()
+                        .anyRequest().denyAll())
+                .exceptionHandling(errors -> errors
+                        .authenticationEntryPoint((req, res, e) -> unauthorized(res))
+                        .accessDeniedHandler((req, res, e) -> {
+                            boolean personal = req.getRequestURI().equals("/api/v1/preferences")
+                                    || req.getMethod().equals("DELETE");
+                            if (personal && req.getSession(false) == null) {
+                                unauthorized(res);
+                            } else {
+                                error(res, 403, "INVALID_CSRF", "Refresh the session token and try again.");
+                            }
+                        }))
+                .build();
+    }
+
+    private static void unauthorized(HttpServletResponse response) throws IOException {
+        error(response, 401, "SIGN_IN_REQUIRED", "Sign in to continue.");
+    }
+
+    private static void error(HttpServletResponse response, int status, String code, String message)
+            throws IOException {
+        response.setStatus(status);
+        response.setContentType("application/json");
+        response.setHeader("Cache-Control", "no-store");
+        response.getWriter().printf("{\"code\":\"%s\",\"message\":\"%s\"}", code, message);
+    }
+}

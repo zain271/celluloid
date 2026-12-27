@@ -12,12 +12,13 @@ In a Linux Codespace, stop any development servers using ports 8080 or 4173. Kee
 bash scripts/verify.sh --with-deps
 ```
 
-The first run installs Chromium system packages inside the development container. For subsequent runs use `bash scripts/verify.sh`. The script stops at the first failed command. It starts the development database if needed and keeps the existing volume. Playwright starts and stops its own Spring Boot and Vite preview processes. Stop the database with `docker compose stop db` when finished.
+The first run installs Chromium system packages inside the development container. For subsequent runs use `bash scripts/verify.sh`. The script stops at the first failed command. It starts PostgreSQL and Mailpit if needed and keeps the existing volume. Playwright starts and stops its own Spring Boot and Vite preview processes. Stop both with `docker compose stop db mailpit` when finished.
 
 | Layer | Evidence | What a failure means |
 | --- | --- | --- |
 | [Vitest](../frontend/src/health.test.ts) | Six checks of health responses and network errors, followed by TypeScript and Vite builds | Check the readiness and liveness handling, types or bundled assets. |
 | [JUnit and Testcontainers](../backend/src/test/java/com/celluloid/FilmMigrationTest.java) | PostgreSQL 17 runs the Compose role script and Flyway migrations in a fresh container. Two releases can share a title. Duplicate provider IDs, blank titles and application DDL are rejected. A second migration run preserves both films. | Inspect the Maven test report. A missing Docker daemon fails the job. The test has no fallback to the development database. |
+| [Account checks](../tests/e2e/accounts.spec.ts) | Registration through Mailpit, session rotation, optional preferences, sign-out, duplicate handles, guest restrictions and throttling. JUnit checks code expiry and deployment settings. | Inspect the failed assertion and check local Mailpit on ports 1025 and 8025. |
 | [Playwright](../tests/e2e/preview.spec.ts) | A desktop check uses the compiled client and a real readiness response. A narrow viewport simulates one initial readiness outage, then retries against the real API. | Check the failed step, browser trace and whether port 8080 or 4173 is already occupied. |
 
 ## How the gate works
@@ -32,8 +33,8 @@ On a draft pull request, change only the expected heading in the first browser t
 
 ## Inspect a trace
 
-Playwright retains traces for failed tests only. The upload step selects only trace.zip files and keeps them for three days. Startup failures before a test begins may have no trace. Review the Actions step logs in that case.
+Only failed readiness tests retain traces. Account tests disable traces, video and screenshots. The upload step selects only trace.zip files and keeps them for three days. Startup failures before a test begins may have no trace. Review the Actions step logs in that case.
 
 Download the artifact, extract it and use the local viewer from tests/e2e with `npm run show-trace -- /path/to/trace.zip`. For a local failure, use the trace path printed by Playwright.
 
-A trace can include requests, headers and rendered content. These tests use loopback, synthetic data, no signed-in browser session and no cloud secrets. Keep real credentials, private diary entries and authenticated state out of recorded flows. Reassess tracing before adding authentication. Never upload the entire workspace, .env or browser storage.
+A trace can include requests, headers and rendered content. These tests use loopback, synthetic data, no signed-in browser session and no cloud secrets. Keep real credentials, private diary entries and authenticated state out of recorded flows. Never upload the entire workspace, .env or browser storage.

@@ -2,11 +2,11 @@
 
 [Project](../../README.md) · [OpenAPI YAML](openapi.yaml) · [Acceptance tests](acceptance-tests.md) · [Data model](../architecture/data-model.md) · [Wireframes](../design/private-diary/README.md)
 
-**CEL-16 · Sprint 1 · Contract draft 0.1.0**
+**CEL-19 · Sprint 3 · Contract draft 0.2.0**
 
 Mira searches for *Last Light*, chooses the 2024 film, logs 8.9 and edits the same viewing to 9.1. A second member cannot inspect or change it, even with the exact URL.
 
-The [OpenAPI document](openapi.yaml) defines the planned interface. The examples below are fictional fixtures. The service is not live. This slice starts with verified test accounts and covers private Quick ratings. Registration, verification delivery, recovery, publishing, aspect ratings and analytics remain in the [product backlog](../product-backlog.md).
+The [OpenAPI document](openapi.yaml) covers the milestone. Registration, session access and preferences run locally. Film search, viewing operations and recovery are planned. See the [account guide](../accounts.md) for local verification.
 
 ## Operation map
 
@@ -15,6 +15,10 @@ All paths below are relative to `/api/v1`. Use JSON for request and response bod
 | Method and path | OpenAPI operation | Access | Success |
 | --- | --- | --- | --- |
 | `GET /session/csrf` | `getCsrfToken` | Guest or member | 200, current token |
+| `POST /registration/code` | `requestCode` | Email and CSRF | 202, check the private inbox |
+| `POST /registration` | `register` | Same browser, code, handle, password and CSRF | 201, ready to sign in |
+| `GET /preferences` | `getPreferences` | Member | 200, onboarding and mood |
+| `PUT /preferences` | `savePreferences` | Member and CSRF | 204, selected or skipped |
 | `POST /session` | `signIn` | Credentials and CSRF | 200, verified member and rotated session |
 | `GET /session` | `getSession` | Member | 200, signed-in handle |
 | `DELETE /session` | `signOut` | Member and CSRF | 204, expired session |

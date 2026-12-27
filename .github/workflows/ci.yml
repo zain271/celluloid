@@ -56,10 +56,10 @@ jobs:
           npm ci
           npx playwright install --with-deps --only-shell chromium
 
-      - name: Start an isolated database for the browser
+      - name: Start PostgreSQL and Mailpit for browser checks
         run: |
           bash scripts/setup-local.sh
-          docker compose up -d --wait --wait-timeout 90 db
+          docker compose up -d --wait --wait-timeout 90 db mailpit
 
       - name: Run the Playwright smoke tests
         id: browser

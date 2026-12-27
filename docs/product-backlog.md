@@ -306,7 +306,7 @@ Scope · FR-01, FR-25, FR-26, FR-27, NFR-04  /  Verification · V-05
 As a film fan, I want my profile to reflect my taste.
 
 - Select a backdrop, favourites and featured collections. Reorder or hide sections. Check both Three Frames modes, caption, poster fallback and incomplete selection.
-- Save app and profile themes independently. Verify Midnight, two alternatives, grain off and reduced motion in a visitor session.
+- Save app and profile themes independently. Verify Midnight, two alternatives, subtle static grain and reduced motion in a visitor session.
 
 Scope · FR-27, FR-28, FR-31, NFR-01, NFR-02  /  Verification · V-05, V-06
 
