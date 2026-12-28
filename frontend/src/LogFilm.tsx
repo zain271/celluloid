@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { AccountError } from './accountApi'
-import { day, preference, prettyDate, prompts, readScore, remember, saveEntry, scoreColour,
+import { day, preference, prettyDate, prompts, readScore, remember, saveEntry, scoreColour, scoreInk,
   type Entry, type Prompt } from './viewing'
 import type { Details, Film } from './films'
 
@@ -18,11 +18,11 @@ export function Artwork({film}: {film: Film}) {
     <span className="entry-art missing" role="img" aria-label="Poster unavailable">{film.title}</span>
 }
 
-function Rating({raw, change}: {raw: string; change: (raw: string) => void}) {
+export function Rating({raw, change}: {raw: string; change: (raw: string) => void}) {
   const score = readScore(raw)
   const invalid = Number.isNaN(score)
   const value = invalid ? null : score
-  const style = {'--score': scoreColour(value)} as CSSProperties
+  const style = {'--score': scoreColour(value), '--score-ink':scoreInk(value)} as CSSProperties
   function adjust(by: number) {
     change((Math.min(100, Math.max(0, Math.round((value ?? 0) * 10) + by)) / 10).toFixed(1))
   }

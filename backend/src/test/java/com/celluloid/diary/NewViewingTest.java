@@ -39,4 +39,29 @@ class NewViewingTest {
         assertNotEquals(read("").fingerprint(),read(",\"score\":0").fingerprint());
         assertNotEquals(read("").fingerprint(),read(",\"cut\":\"Festival\"").fingerprint());
     }
+
+    @Test
+    void patchesDistinguishOmittedClearedAndZeroScores() {
+        var note = patch("{\"note\":\"  kept  \"}");
+        assertEquals("kept", note.note());
+        assertFalse(note.supplied().contains("score"));
+        var clear = patch("{\"score\":null}");
+        assertTrue(clear.supplied().contains("score"));
+        assertNull(clear.tenths());
+        assertEquals(0, patch("{\"score\":0}").tenths());
+        assertEquals(91, patch("{\"score\":9.1}").tenths());
+    }
+
+    @Test
+    void patchesRejectAmbiguousInputAndImmutableFields() {
+        for (String body : new String[]{"{}", "null", "[]", "{\"score\":8.99}", "{\"score\":9,\"score\":2}",
+                "{\"score\":\"9.1\"}", "{\"watchedOn\":null}", "{\"score\":0} {}", "{\"ownerId\":7}",
+                "{\"tmdbId\":12}", "{\"visibility\":\"PUBLIC\"}", "{\"id\":1}"}) {
+            assertThrows(NewViewing.Invalid.class, () -> patch(body));
+        }
+    }
+
+    private NewViewing.Changes patch(String json) {
+        return NewViewing.changes(json.getBytes(StandardCharsets.UTF_8));
+    }
 }

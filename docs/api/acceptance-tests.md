@@ -2,9 +2,9 @@
 
 [Contract guide](README.md) · [OpenAPI](openapi.yaml) · [Requirements](../requirements.md) · [B03](../product-backlog.md#b03)
 
-**CEL-16 · Planned test cases for V-01 and V-07**
+**CEL-16 and CEL-22 · Test cases for V-01 and V-07**
 
-These cases define pass conditions for implementation. The first end-to-end test is ready to automate when B09 connects the React client, Spring Boot and PostgreSQL. The CEL-14 visitor preview alone cannot demonstrate server-side privacy.
+These cases define pass conditions for implementation. The [CEL-22 browser suite](../../tests/e2e/score.spec.ts) runs PW-01 at both sizes against Spring Boot and PostgreSQL. The [database suite](../../backend/src/test/java/com/celluloid/diary/DiaryDatabaseTest.java) checks ownership, record counts and rollback on the upgraded database. The cases below also describe planned coverage beyond B09.
 
 ## Fixtures and isolation
 

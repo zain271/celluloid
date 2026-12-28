@@ -65,6 +65,50 @@ class Diary {
         return db.query(READ + " AND v.id = ?", ROW, owner, id).stream().findFirst().orElseThrow(Missing::new);
     }
 
+    static final class ScoreChanged extends RuntimeException {}
+
+    Viewing edit(long owner, long id, NewViewing.Changes changes, String expectedScore) {
+        return transaction.execute(status -> {
+            // Serialize changes even if an unrated viewing has no ratings row to lock.
+            if (db.query("SELECT id FROM viewings WHERE owner_id = ? AND id = ? FOR UPDATE",
+                    (rs, i) -> rs.getLong(1), owner, id).isEmpty()) throw new Missing();
+            var current = one(owner, id);
+            var supplied = changes.supplied();
+            if (supplied.contains("score")) {
+                Integer before = current.score() == null ? null : current.score().movePointRight(1).intValueExact();
+                String previous = before == null ? "unrated" : before.toString();
+                // An exact retry after a lost response is already successful.
+                if (!java.util.Objects.equals(before, changes.tenths())) {
+                    if (expectedScore != null && !previous.equals(expectedScore)) throw new ScoreChanged();
+                    if (changes.tenths() == null) {
+                        db.update("DELETE FROM ratings WHERE viewing_id = ?", id);
+                    } else {
+                        db.update("""
+                                INSERT INTO ratings (viewing_id, score_tenths) VALUES (?, ?)
+                                ON CONFLICT (viewing_id) DO UPDATE SET score_tenths = EXCLUDED.score_tenths
+                                """, id, changes.tenths());
+                    }
+                }
+            }
+            if (!supplied.equals(java.util.Set.of("score"))) {
+                db.update("""
+                        UPDATE viewings SET watched_on = ?, note = ?, mood = ?, format = ?, cut = ?
+                        WHERE owner_id = ? AND id = ?
+                        """, supplied.contains("watchedOn") ? changes.date() : current.watchedOn(),
+                        supplied.contains("note") ? changes.note() : current.note(),
+                        supplied.contains("mood") ? changes.mood() : current.mood(),
+                        supplied.contains("format") ? changes.format() : current.format(),
+                        supplied.contains("cut") ? changes.cut() : current.cut(), owner, id);
+            }
+            return one(owner, id);
+        });
+    }
+
+    void delete(long owner, long id) {
+        // V3 cascades to ratings, leaving the receipt to prevent resurrection by a late retry.
+        if (db.update("DELETE FROM viewings WHERE owner_id = ? AND id = ?", owner, id) == 0) throw new Missing();
+    }
+
     private Saved replay(long owner, UUID key, String hash) {
         var receipt = db.query("""
                 SELECT s.payload_fingerprint, v.id FROM save_receipts s

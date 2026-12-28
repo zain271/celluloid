@@ -8,7 +8,7 @@
 
 Celluloid will turn a request like that into a shortlist using mood, pacing and runtime filters. After the credits, you can record how the film felt, revisit an earlier rating and see which kinds of films you keep coming back to.
 
-**Sprint 4 · Private diary.** [Account access](docs/accounts.md) now works locally with email verification, private accounts, session sign-in and an optional mood preference. [Film search](docs/film-search.md) is available to guests and members. Use a backend TMDB read token for live results. Members can [log a private viewing](docs/private-viewing.md), choose which prompts to see and switch between journal and poster layouts.
+**Sprint 4 · Private diary.** [Account access](docs/accounts.md) now works locally with email verification, private accounts, session sign-in and an optional mood preference. [Film search](docs/film-search.md) is available to guests and members. Use a backend TMDB read token for live results. Members can [log a private viewing](docs/private-viewing.md), customize the prompts, switch between Journal and Posters and correct a score in either view.
 
 [CI and tests](docs/continuous-integration.md) · [Run in Codespaces](docs/codespaces.md) · [Run locally](docs/local-development.md) · [First migration](backend/src/main/resources/db/migration/V1__create_films.sql) · [Interactive diary wireframes](docs/design/private-diary/README.md)
 
@@ -30,12 +30,13 @@ A private profile stays searchable by name and handle. Visitors see a lock indic
 
 Explore the [interactive diary wireframes](docs/design/private-diary/README.md) and test the private viewing flow with sample data.
 
-The first implementation will follow one viewing from search to a saved diary entry.
+The [automated browser journey](tests/e2e/score.spec.ts) follows one viewing on desktop and mobile.
 
 1. Sign in, search for a film by title and select the correct release.
 2. Log a viewing with a score of **8.9** and reload the diary.
 3. Change the score to **9.1** and reload again. The same entry should show the new score.
-4. Sign in as another member and verify that the private entry is inaccessible.
+4. Open the same entry as another member and a guest. Neither can read, change or delete it.
+5. Return to the original account. Confirm that the score is still **9.1**.
 
 The [OpenAPI contract](docs/api/openapi.yaml) defines the requests behind these steps. The [acceptance plan](docs/api/acceptance-tests.md) maps them to Playwright, Spring Boot and PostgreSQL checks. The same journey will serve as a smoke test for the first AWS deployment.
 

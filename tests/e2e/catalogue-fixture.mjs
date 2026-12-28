@@ -19,6 +19,13 @@ createServer((req, res) => {
     res.end(JSON.stringify(body))
   }
   if (pathname === '/health') return reply({queries})
+  // The app may already have the film in PostgreSQL. Control this outage explicitly.
+  if (req.method === 'PUT' && pathname === '/fixture/77003/availability') {
+    const state = params.get('state')
+    if (state !== 'online' && state !== 'offline') return reply({}, 400)
+    offline = state === 'offline'
+    return reply({offline})
+  }
   if (req.headers.authorization !== 'Bearer fixture-only') return reply({}, 401)
   if (pathname === '/3/trending/movie/week') return reply({ results: shelf })
   if (pathname === '/3/search/movie') {
@@ -38,7 +45,6 @@ createServer((req, res) => {
   }
   if (pathname === '/3/movie/77003') {
     if (offline) return reply({}, 503)
-    offline = true
     return reply(movie(77003,'Island Cinema',2001))
   }
   if (pathname === '/3/movie/72001') return reply({...movie(72001,'Sparse'), runtime:0, overview:' '})

@@ -40,13 +40,18 @@ const stops: [number, number[]][] = [
   [0,[103,23,51]], [1,[129,29,62]], [3,[173,55,66]], [5,[250,148,68]],
   [7,[231,216,88]], [8.5,[153,220,118]], [9.6,[61,233,136]],
 ]
-export function scoreColour(score: number | null) {
+// Dark reds work on the scale but need lighter tints for small text on midnight blue.
+const textStops: typeof stops = [
+  [0,[248,128,155]], [1,[255,131,147]], [3,[255,133,116]], ...stops.slice(3),
+]
+export const scoreInk = (score: number | null) => scoreColour(score, textStops)
+export function scoreColour(score: number | null, palette = stops) {
   if (score === null || !Number.isFinite(score)) return '#b8c7de'
   if (score === 10) return '#ffda75'
-  for (let i = 1; i < stops.length; i++) {
-    const [end, target] = stops[i]
+  for (let i = 1; i < palette.length; i++) {
+    const [end, target] = palette[i]
     if (score <= end) {
-      const [start, source] = stops[i - 1]
+      const [start, source] = palette[i - 1]
       return 'rgb(' + target.map((value, j) => Math.round(source[j] + (value - source[j]) *
         (score - start) / (end - start))).join(' ') + ')'
     }
@@ -62,4 +67,18 @@ export function preference(handle: string, name: string, fallback: string) {
 export function remember(handle: string, name: string, value: string) {
   try { localStorage.setItem('celluloid:' + handle + ':' + name, value) }
   catch { /* The current view remains usable when device storage is disabled. */ }
+}
+
+export function getEntry(handle: string, id: string, signal?: AbortSignal) {
+  return request<Entry>('viewings/' + encodeURIComponent(id), {
+    headers: {'X-Expected-Handle': handle},
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(12000)]) : AbortSignal.timeout(12000),
+  })
+}
+
+export function updateScore(handle: string, entry: Entry, score: number | null) {
+  return write<Entry>('viewings/' + entry.id, 'PATCH', {score}, {
+    'X-Expected-Handle': handle,
+    'X-Previous-Score-Tenths': entry.score === null ? 'unrated' : String(Math.round(entry.score * 10)),
+  })
 }

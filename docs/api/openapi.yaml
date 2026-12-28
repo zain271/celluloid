@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Celluloid private diary API
-  version: 0.4.0
-  description: CEL-21 contract draft for the first end-to-end milestone. All film IDs and examples are
-    synthetic. Account and catalogue operations run locally. Diary creation and reads run locally. Editing and deletion are planned.
+  version: 0.5.0
+  description: CEL-22 contract draft for the first end-to-end milestone. All film IDs and examples are
+    synthetic. Account and catalogue operations run locally. The diary API supports private creation, reading, correction and deletion.
 servers:
   - url: /api/v1
     description: Same-origin API base
@@ -612,6 +612,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ViewingId'
         - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/ExpectedHandle'
+        - name: X-Previous-Score-Tenths
+          in: header
+          required: false
+          description: Previous Quick score as integer tenths or unrated. A different stored score blocks an overwrite unless the target score already matches.
+          schema: {type: string, pattern: '^(unrated|[0-9]|[1-9][0-9]|100)$'}
       requestBody:
         required: true
         content:
@@ -641,6 +647,18 @@ paths:
           $ref: '#/components/responses/InvalidCsrf'
         '404':
           $ref: '#/components/responses/ViewingUnavailable'
+        '409':
+          description: The score changed since this draft was opened. Fetch the latest viewing before retrying.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                code: SCORE_CHANGED
+                message: The saved score has changed.
         '503':
           $ref: '#/components/responses/SaveFailure'
     delete:
@@ -651,6 +669,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ViewingId'
         - $ref: '#/components/parameters/Csrf'
+        - $ref: '#/components/parameters/ExpectedHandle'
       responses:
         '204':
           description: Delete the rating with the viewing and retain the account-scoped save receipt.

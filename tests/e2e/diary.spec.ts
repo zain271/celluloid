@@ -158,13 +158,24 @@ test('mobile log keeps calendar day, cancellation and explicit zero distinct fro
 test('saved releases and replays survive a catalogue outage', async ({request}) => {
   const headers = {...await member(request),...key()}
   const data = {...film,tmdbId:77003,score:8.9}
+  const availability = 'http://127.0.0.1:4197/fixture/77003/availability?state='
+  const setState = async (state:'online'|'offline') => {
+    expect((await request.put(availability+state)).status()).toBe(200)
+  }
+  await setState('online')
+  expect((await request.get(api+'films/77003')).status()).toBe(200)
   const first = await request.post(endpoint,{headers,data})
   expect(first.status()).toBe(201)
-  expect((await request.get(api+'films/77003')).status()).toBe(503)
-  const prior = await request.post(endpoint,{headers,data})
-  expect(prior.status()).toBe(200)
-  expect((await prior.json()).id).toBe((await first.json()).id)
-  const entries = await (await request.get(endpoint)).json()
-  expect(entries.items).toHaveLength(1)
-  expect(entries.items[0].film.title).toBe('Island Cinema')
+  try {
+    await setState('offline')
+    expect((await request.get(api+'films/77003')).status()).toBe(503)
+    const prior = await request.post(endpoint,{headers,data})
+    expect(prior.status()).toBe(200)
+    expect((await prior.json()).id).toBe((await first.json()).id)
+    const entries = await (await request.get(endpoint)).json()
+    expect(entries.items).toHaveLength(1)
+    expect(entries.items[0].film.title).toBe('Island Cinema')
+  } finally {
+    await setState('online')
+  }
 })

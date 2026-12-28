@@ -2,11 +2,11 @@
 
 [Project](../../README.md) · [OpenAPI YAML](openapi.yaml) · [Acceptance tests](acceptance-tests.md) · [Data model](../architecture/data-model.md) · [Wireframes](../design/private-diary/README.md)
 
-**CEL-21 · Sprint 4 · Contract draft 0.4.0**
+**CEL-22 · Sprint 4 · Contract draft 0.5.0**
 
 Mira searches for *Last Light*, chooses the 2024 film, logs 8.9 and edits the same viewing to 9.1. A second member cannot inspect or change it, even with the exact URL.
 
-The [OpenAPI document](openapi.yaml) covers the milestone. Registration, session access, preferences and the [film catalogue](../film-search.md) run locally. [Private diary](../private-viewing.md) creation and reads run locally. Editing, deletion and recovery are planned. See the [account guide](../accounts.md) for local verification.
+The [OpenAPI document](openapi.yaml) covers the milestone. Registration, session access, preferences and the [film catalogue](../film-search.md) run locally. [Private diary](../private-viewing.md) creation, reads, partial edits and owner deletion run locally. The web editor currently exposes Quick score changes. Account recovery remains planned. See the [account guide](../accounts.md) for local verification.
 
 ## Operation map
 
@@ -28,8 +28,8 @@ All paths below are relative to `/api/v1`. Use JSON for request and response bod
 | `GET /viewings` | `listViewings` | Member | 200, own diary |
 | `POST /viewings` | `createViewing` | Member, CSRF and save key | 201, or 200 on an identical retry |
 | `GET /viewings/{viewingId}` | `getViewing` | Owner | 200, single viewing |
-| Planned · `PATCH /viewings/{viewingId}` | `editViewing` | Owner and CSRF | 200, corrected viewing |
-| Planned · `DELETE /viewings/{viewingId}` | `deleteViewing` | Owner and CSRF | 204, deleted |
+| `PATCH /viewings/{viewingId}` | `editViewing` | Owner and CSRF | 200, corrected viewing |
+| `DELETE /viewings/{viewingId}` | `deleteViewing` | Owner and CSRF | 204, deleted |
 
 ### Browser session
 
@@ -87,6 +87,7 @@ The first success returns **201 Created**, `Location: /api/v1/viewings/101` and 
 PATCH /api/v1/viewings/101 HTTP/1.1
 Content-Type: application/json
 X-CSRF-TOKEN: <current-token>
+X-Previous-Score-Tenths: 89
 
 {"score":9.1}
 ```
@@ -94,6 +95,8 @@ X-CSRF-TOKEN: <current-token>
 Expect **200 OK** with `CorrectedViewing`. Only `score` changes. On PATCH, omitted fields retain their values and explicit null clears an optional field. A score of 0 remains a real rating. The body must contain at least one permitted field. The server rejects ownership, visibility, ID and film changes.
 
 The client sends the selected calendar date without time-zone conversion. Read numeric scores as exact decimals. Validate the range and tenths before multiplying by ten for storage. Reject 8.99 instead of rounding it. Translate 9.1 to 91 and back at the API boundary.
+
+The editor sends the optional `X-Previous-Score-Tenths` header with integer tenths or `unrated`. A conflicting update returns 409 `SCORE_CHANGED`. Fetch the current viewing before allowing the user to retry. A score already equal to the desired value is safe to repeat. Without this header, edits use the last committed write. Score comparison does not protect other mutable fields.
 
 ### Retry behaviour
 
