@@ -1,0 +1,15 @@
+**
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/src/**
+!backend/pom.xml
+!backend/src/main/java/**
+!backend/src/main/resources/application.properties
+!backend/src/main/resources/application-prod.properties
+!backend/src/main/resources/db/migration/**
+**/.env*
+**/*.pem
+**/*.key
