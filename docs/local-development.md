@@ -31,7 +31,7 @@ Set-Location backend
 
 The setup script creates an ignored root `.env` with three random local passwords. Running it again preserves existing settings. If scripts are restricted, copy [.env.example](../.env.example) to `.env` in the root and assign three different random alphanumeric passwords of at least 32 characters. Keep the file private. Never put these values in the frontend, logs or PR.
 
-Compose runs PostgreSQL 17 on loopback port 5432. On the first start, [roles.sql](../infrastructure/local/roles.sql) creates a migration role with schema permissions and a runtime role with limited access. Spring Boot reads `../.env` from the backend working directory. Flyway applies [V1](../backend/src/main/resources/db/migration/V1__create_films.sql) and [V2](../backend/src/main/resources/db/migration/V2__create_accounts.sql) once. Add a new numbered migration for future schema changes.
+Compose runs PostgreSQL 17 on loopback port 5432. On the first start, [roles.sql](../infrastructure/local/roles.sql) creates a migration role with schema permissions and a runtime role with limited access. Spring Boot reads `../.env` from the backend working directory. Flyway applies [V1](../backend/src/main/resources/db/migration/V1__create_films.sql), [V2](../backend/src/main/resources/db/migration/V2__create_accounts.sql) and [V3](../backend/src/main/resources/db/migration/V3__private_viewings.sql) once. Add a new numbered migration for future schema changes.
 
 Wait for `Started CelluloidApplication`. Leave this terminal running. Maven verify runs the migration test against an isolated PostgreSQL container. See [continuous integration](continuous-integration.md) for browser and frontend checks.
 
@@ -63,7 +63,7 @@ Invoke-RestMethod http://127.0.0.1:8080/actuator/health/readiness
 docker compose exec -T db psql -U postgres -d celluloid -c "SELECT version, description, success FROM flyway_schema_history"
 ```
 
-The expected results are `UP` and successful versions 1 and 2. For an outage check, run `docker compose stop db`, then choose **Check again**. Liveness should stay up while readiness fails. Restore with `docker compose up -d --wait db mailpit` and retry. Stopping Spring Boot instead should show that the API cannot be reached.
+The expected results are `UP` and successful versions 1, 2 and 3. For an outage check, run `docker compose stop db`, then choose **Check again**. Liveness should stay up while readiness fails. Restore with `docker compose up -d --wait db mailpit` and retry. Stopping Spring Boot instead should show that the API cannot be reached.
 
 ## Stop and resume
 

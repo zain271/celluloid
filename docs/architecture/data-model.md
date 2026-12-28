@@ -2,7 +2,7 @@
 
 [Architecture](README.md) · [Identity decision](decisions/0003-film-identity.md) · [SQL example](diary-example.sql)
 
-**Scope** · First private diary journey. Flyway V1 and V2 implement films and accounts. Diary tables are planned. A film is a catalogue record, a viewing is a personal event and a rating is an optional opinion about that event.
+**Scope** · First private diary journey. Flyway V1 and V2 implement films and accounts. V3 adds the private diary tables and an optional poster URL on films. A film is a catalogue record, a viewing is a personal event and a rating is an optional opinion about that event.
 
 ## Entity relationships
 

@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Celluloid private diary API
-  version: 0.3.0
-  description: CEL-20 contract draft for the first end-to-end milestone. All film IDs and examples are
-    synthetic. Account and catalogue operations run locally. Diary endpoints are planned.
+  version: 0.4.0
+  description: CEL-21 contract draft for the first end-to-end milestone. All film IDs and examples are
+    synthetic. Account and catalogue operations run locally. Diary creation and reads run locally. Editing and deletion are planned.
 servers:
   - url: /api/v1
     description: Same-origin API base
@@ -410,6 +410,7 @@ paths:
       operationId: listViewings
       summary: List only the current member’s diary
       parameters:
+        - $ref: '#/components/parameters/ExpectedHandle'
         - name: tmdbId
           in: query
           required: false
@@ -420,6 +421,12 @@ paths:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
       responses:
+        '503':
+          description: Temporary storage failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '200':
           description: Ordered by watchedOn, createdAt and numeric ID, all descending. Saved titles
             remain readable during provider outages.
@@ -473,6 +480,7 @@ paths:
       description: Check the receipt before a provider lookup. Scope the key to the session owner. Commit
         the receipt, viewing and optional score atomically. A new intentional rewatch needs a new key.
       parameters:
+        - $ref: '#/components/parameters/ExpectedHandle'
         - $ref: '#/components/parameters/Csrf'
         - $ref: '#/components/parameters/SaveKey'
       requestBody:
@@ -569,8 +577,15 @@ paths:
       operationId: getViewing
       summary: Read one owned viewing
       parameters:
+        - $ref: '#/components/parameters/ExpectedHandle'
         - $ref: '#/components/parameters/ViewingId'
       responses:
+        '503':
+          description: Temporary storage failure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '200':
           description: The owner’s entry.
           headers:
@@ -681,6 +696,13 @@ components:
       schema:
         type: string
         minLength: 1
+
+    ExpectedHandle:
+      name: X-Expected-Handle
+      in: header
+      required: false
+      description: Optional stale-tab check against the session. A mismatch returns 401. This header never assigns ownership.
+      schema: {type: string}
 
     SaveKey:
       name: Idempotency-Key
@@ -1065,18 +1087,22 @@ components:
         score:
           $ref: '#/components/schemas/Score'
         note:
+          maxLength: 4000
           type:
             - string
             - 'null'
         mood:
+          maxLength: 80
           type:
             - string
             - 'null'
         format:
+          maxLength: 80
           type:
             - string
             - 'null'
         cut:
+          maxLength: 100
           type:
             - string
             - 'null'

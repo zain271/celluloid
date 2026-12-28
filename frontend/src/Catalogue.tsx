@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
+import Diary from './Diary'
+import { LogAction } from './LogFilm'
 import { CatalogueError, lookup, readRoute, runtime, searchPath, type Details, type Film, type FilmPage } from './films'
 
 type Props = {
@@ -96,7 +98,7 @@ function Search({initial, navigate}: {initial: string; navigate: (url: string) =
   </form>
 }
 
-function Release({film, context, onLogin}: {film: Details; context: string; onLogin?: () => void}) {
+function Release({film, context, onLogin, handle}: {handle?: string; film: Details; context: string; onLogin?: () => void}) {
   const directors = film.credits.filter(c => c.role === 'Director').map(c => c.name)
   const actors = film.credits.filter(c => c.role !== 'Director')
   const meta = [film.releaseYear, runtime(film.runtimeMinutes), film.genres.join(', ')].filter(Boolean)
@@ -112,6 +114,8 @@ function Release({film, context, onLogin}: {film: Details; context: string; onLo
         <p className="synopsis">{film.synopsis ?? 'No synopsis available.'}</p>
         {actors.length > 0 && <p className="cast"><strong>Cast</strong> {actors.map(c => c.name).join(', ')}</p>}
         <div className="film-actions">
+          {handle && <LogAction handle={handle} film={film}/>}
+          {handle && <a href={'/diary?film=' + film.tmdbId}>My viewings</a>}
           {onLogin && <button className="gold" onClick={onLogin}>Sign in to Celluloid <Icon name="arrow"/></button>}
           <a href={'https://www.themoviedb.org/movie/' + film.tmdbId} target="_blank" rel="noreferrer">View on TMDB ↗</a>
         </div>
@@ -132,7 +136,7 @@ function Credits() {
   </section>
 }
 
-function Results({url, login}: {url: string; login?: () => void}) {
+function Results({url, login, handle}: {handle?: string; url: string; login?: () => void}) {
   const route = readRoute(new URL(url))
   const [data, setData] = useState<FilmPage | Details>()
   const [failure, setFailure] = useState(0)
@@ -159,7 +163,7 @@ function Results({url, login}: {url: string; login?: () => void}) {
   }
   if (!data) return <div className="loading" role="status">Loading {route.id ? 'film' : 'films'}…</div>
   const context = new URL(searchPath(route.query, route.page), location.origin).search
-  if ('tmdbId' in data) return <Release film={data} context={context} onLogin={login}/>
+  if ('tmdbId' in data) return <Release handle={handle} film={data} context={context} onLogin={login}/>
   if (!data.items.length) return <section className="catalogue-message" role="status">
     <h2>{route.query ? 'No matches for “' + route.query + '”.' : 'No trending titles available.'}</h2>
     <p>Try a different title or check the spelling.</p>
@@ -179,6 +183,7 @@ function Results({url, login}: {url: string; login?: () => void}) {
 export default function Catalogue(props: Props) {
   const [url, setUrl] = useState(location.href)
   const route = readRoute(new URL(url))
+  const diary = new URL(url).pathname === '/diary'
   const main = useRef<HTMLElement>(null)
   const menu = useRef<HTMLDetailsElement>(null)
   useEffect(() => {
@@ -191,8 +196,8 @@ export default function Catalogue(props: Props) {
     return () => {window.removeEventListener('popstate', pop); document.removeEventListener('click', outside)}
   }, [])
   useEffect(() => {
-    document.title = (route.credits ? 'Credits' : route.query || 'Films') + ' · Celluloid'
-  }, [url, route.credits, route.query])
+    document.title = (diary ? 'Diary' : route.credits ? 'Credits' : route.query || 'Films') + ' · Celluloid'
+  }, [diary, url, route.credits, route.query])
   function navigate(path: string) {
     if (menu.current) menu.current.open = false
     if (path !== location.pathname + location.search) history.pushState(null, '', path)
@@ -206,12 +211,13 @@ export default function Catalogue(props: Props) {
     e.preventDefault()
     navigate(link.pathname + link.search)
   }
-  const landing = !route.query && !route.id && !route.credits
+  const landing = !diary && !route.query && !route.id && !route.credits
   return <div className="catalogue" onClick={click}>
     <header className="mast">
       <a className="wordmark" href="/films">Celluloid</a>
       <nav aria-label="Main">
         <a className="browse" href="/films" aria-current={landing ? 'page' : undefined}>Films</a>
+        {props.handle && <a className="browse" href="/diary" aria-current={diary ? 'page' : undefined}>Diary</a>}
         {props.handle ? <details ref={menu} onKeyDown={e => {
           if (e.key === 'Escape' && menu.current) {menu.current.open = false; menu.current.querySelector('summary')?.focus()}
         }}>
@@ -228,7 +234,9 @@ export default function Catalogue(props: Props) {
     </header>
     {props.error && <p role="alert">{props.error}</p>}
     <main ref={main} tabIndex={-1}>
-      {route.credits ? <Credits/> : <>
+      {diary ? props.handle ? <Diary key={url} handle={props.handle} url={url}/> :
+        <div className="catalogue-message"><h1>Private diary</h1><button onClick={props.signIn}>Sign in to view your diary</button></div>
+        : route.credits ? <Credits/> : <>
         {route.id ? <a className="back" href={searchPath(route.query,route.page)}>
           <Icon name="back"/>{route.query ? 'Back to results' : 'Back to films'}</a> :
           <div className={landing ? 'hero' : 'search-bar'}>
@@ -239,7 +247,7 @@ export default function Catalogue(props: Props) {
             {!landing && <h1>Find a film</h1>}
             <Search key={url} initial={route.query} navigate={navigate}/>
           </div>}
-        <Results key={url} url={url} login={props.handle ? undefined : props.signIn}/>
+        <Results handle={props.handle} key={url} url={url} login={props.handle ? undefined : props.signIn}/>
       </>}
     </main>
     <footer><span>Film data and images from TMDB</span><a href="/credits">Credits</a></footer>

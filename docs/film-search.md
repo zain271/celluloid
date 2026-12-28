@@ -2,7 +2,7 @@
 
 [Project](../README.md) · [Codespaces](codespaces.md) · [API contract](api/openapi.yaml) · [Tests](../tests/e2e/films.spec.ts)
 
-Guests and members can browse weekly trending films, search by title, distinguish releases by year and open a film by its TMDB ID. The release page displays available metadata and recommendations. Use the account menu to change mood or sign out. Saving a viewing belongs to B08.
+Guests and members can browse weekly trending films, search by title, distinguish releases by year and open a film by its TMDB ID. The release page displays available metadata and recommendations. Use the account menu to change mood or sign out. Members can [save a private viewing](private-viewing.md) directly from a release.
 
 ## Connect TMDB
 

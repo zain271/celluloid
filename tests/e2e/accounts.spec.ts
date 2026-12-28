@@ -1,31 +1,10 @@
-import { expect, test, type APIRequestContext } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { api, address, csrf, codeFor } from './test-member'
 import { randomUUID } from 'node:crypto'
 
 // Avoid retaining credentials, verification messages and session cookies in CI artifacts.
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
 test.setTimeout(60_000)
-
-const api = '/api/v1/'
-const inbox = 'http://127.0.0.1:8025/api/v1/'
-const address = () => 'viewer-' + randomUUID() + '@example.test'
-
-async function csrf(request: APIRequestContext) {
-  const { token } = await (await request.get(api + 'session/csrf')).json()
-  return { 'X-CSRF-TOKEN': token }
-}
-
-async function codeFor(request: APIRequestContext, email: string) {
-  let id: string | undefined
-  await expect.poll(async () => {
-    const { messages } = await (await request.get(inbox + 'messages')).json()
-    id = messages.find((m: {To: {Address: string}[]}) => m.To[0]?.Address === email)?.ID
-    return !!id
-  }).toBe(true)
-  const mail = await (await request.get(inbox + 'message/' + id)).json()
-  const code = mail.Text.match(/\b[0-9]{8}\b/)?.[0]
-  if (!code) throw new Error('No registration code in the test inbox')
-  return code as string
-}
 
 test('verified access, optional onboarding, session rotation and sign-out', async ({page, playwright, baseURL}) => {
   await page.route('https://image.tmdb.org/**',route => route.abort())

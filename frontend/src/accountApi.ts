@@ -7,7 +7,7 @@ export class AccountError extends Error {
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch('/api/v1/' + path, {
     cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(20000), ...options,
   })
@@ -19,10 +19,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return text ? JSON.parse(text) : undefined as T
 }
 
-async function write<T>(path: string, method: string, body?: object) {
+export async function write<T>(path: string, method: string, body?: object, extra: Record<string, string> = {}) {
   const { token } = await request<{ token: string }>('session/csrf')
   return request<T>(path, {
-    method, headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token },
+    method, headers: { ...extra, 'Content-Type': 'application/json', 'X-CSRF-TOKEN': token },
     body: JSON.stringify(body),
   })
 }

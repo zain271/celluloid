@@ -39,13 +39,18 @@ class AccountSecurity {
                         .requestMatchers(HttpMethod.POST, "/api/v1/session", "/api/v1/registration",
                                 "/api/v1/registration/code").permitAll()
                         .requestMatchers("/api/v1/session", "/api/v1/preferences").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/viewings", "/api/v1/viewings/*").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/viewings").authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((req, res, e) -> unauthorized(res))
                         .accessDeniedHandler((req, res, e) -> {
                             boolean personal = req.getRequestURI().equals("/api/v1/preferences")
                                     || req.getMethod().equals("DELETE");
-                            if (personal && req.getSession(false) == null) {
+                            if ((personal && req.getSession(false) == null)
+                                    || (req.getRequestURI().equals("/api/v1/viewings") && req.getUserPrincipal() == null
+                                    && org.springframework.security.core.context.SecurityContextHolder.getContext()
+                                        .getAuthentication() == null)) {
                                 unauthorized(res);
                             } else {
                                 error(res, 403, "INVALID_CSRF", "Refresh the session token and try again.");
