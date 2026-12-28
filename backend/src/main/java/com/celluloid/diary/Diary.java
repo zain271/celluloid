@@ -1,0 +1,110 @@
+package com.celluloid.diary;
+
+import com.celluloid.films.FilmLookup;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@Service
+class Diary {
+    record Film(int tmdbId, String title, Integer releaseYear, String posterUrl) {}
+    record Viewing(String id, Film film, LocalDate watchedOn, BigDecimal score, String note, String mood,
+                   String format, String cut, String visibility, Instant createdAt) {}
+    record Page(List<Viewing> items, int page, boolean hasMore) {}
+    record Saved(Viewing entry, boolean created) {}
+    record Receipt(String fingerprint, Long viewingId) {}
+    static final class Missing extends RuntimeException {}
+    static final class Conflict extends RuntimeException {}
+    static final class Removed extends RuntimeException {}
+
+    private final JdbcTemplate db;
+    private final TransactionTemplate transaction;
+    private final FilmLookup catalogue;
+
+    Diary(JdbcTemplate db, TransactionTemplate transaction, FilmLookup catalogue) {
+        this.db = db;
+        this.transaction = transaction;
+        this.catalogue = catalogue;
+    }
+
+    private static final String READ = """
+            SELECT v.id, f.tmdb_id, f.title, f.release_year, f.poster_url, v.watched_on, r.score_tenths,
+                   v.note, v.mood, v.format, v.cut, v.created_at
+            FROM viewings v JOIN films f ON f.id = v.film_id
+            LEFT JOIN ratings r ON r.viewing_id = v.id
+            WHERE v.owner_id = ?
+            """;
+    private static final RowMapper<Viewing> ROW = (rs, i) -> {
+        var film = new Film(rs.getInt("tmdb_id"), rs.getString("title"),
+                rs.getObject("release_year", Integer.class), rs.getString("poster_url"));
+        var tenths = rs.getBigDecimal("score_tenths");
+        return new Viewing(rs.getString("id"), film, rs.getObject("watched_on", LocalDate.class),
+                tenths == null ? null : tenths.movePointLeft(1), rs.getString("note"), rs.getString("mood"),
+                rs.getString("format"), rs.getString("cut"), "PRIVATE", rs.getTimestamp("created_at").toInstant());
+    };
+
+    long owner(String handle) {
+        return db.queryForObject("SELECT id FROM accounts WHERE handle = ?", Long.class, handle);
+    }
+
+    Page list(long owner, Integer film, int page, int size) {
+        String order = " ORDER BY v.watched_on DESC, v.created_at DESC, v.id DESC LIMIT ? OFFSET ?";
+        long offset = (long) (page - 1) * size;
+        var rows = film == null ? db.query(READ + order, ROW, owner, size + 1, offset)
+                : db.query(READ + " AND f.tmdb_id = ?" + order, ROW, owner, film, size + 1, offset);
+        return new Page(rows.stream().limit(size).toList(), page, rows.size() > size);
+    }
+
+    Viewing one(long owner, long id) {
+        return db.query(READ + " AND v.id = ?", ROW, owner, id).stream().findFirst().orElseThrow(Missing::new);
+    }
+
+    private Saved replay(long owner, UUID key, String hash) {
+        var receipt = db.query("""
+                SELECT s.payload_fingerprint, v.id FROM save_receipts s
+                LEFT JOIN viewings v USING (owner_id, request_id)
+                WHERE s.owner_id = ? AND s.request_id = ?
+                """, (rs, i) -> new Receipt(rs.getString(1), rs.getObject(2, Long.class)), owner, key)
+                .stream().findFirst().orElse(null);
+        if (receipt == null) return null;
+        if (!receipt.fingerprint().equals(hash)) throw new Conflict();
+        if (receipt.viewingId() == null) throw new Removed();
+        return new Saved(one(owner, receipt.viewingId()), false);
+    }
+
+    Saved save(long owner, UUID key, NewViewing draft) {
+        var hash = draft.fingerprint();
+        var prior = replay(owner, key, hash);
+        if (prior != null) return prior;
+        // No external calls while a transaction is open. Previously saved films work during outages.
+        var local = db.query("SELECT id FROM films WHERE tmdb_id = ?", (rs, i) -> rs.getLong(1),
+                draft.tmdbId()).stream().findFirst();
+        var film = local.isPresent() ? null : catalogue.fetch(draft.tmdbId());
+        return transaction.execute(status -> {
+            int inserted = db.update("""
+                    INSERT INTO save_receipts (owner_id, request_id, payload_fingerprint)
+                    VALUES (?, ?, ?) ON CONFLICT DO NOTHING
+                    """, owner, key, hash);
+            if (inserted == 0) return replay(owner, key, hash);
+            long filmId = local.orElseGet(() -> db.queryForObject("""
+                    INSERT INTO films (tmdb_id, title, release_year, poster_url, runtime_minutes)
+                    VALUES (?, ?, ?, ?, ?) ON CONFLICT (tmdb_id) DO UPDATE SET tmdb_id = EXCLUDED.tmdb_id
+                    RETURNING id
+                    """, Long.class, film.tmdbId(), film.title(), film.year(), film.poster(), film.minutes()));
+            long id = db.queryForObject("""
+                    INSERT INTO viewings (owner_id, request_id, film_id, watched_on, note, mood, format, cut)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+                    """, Long.class, owner, key, filmId, draft.date(), draft.note(), draft.mood(), draft.format(), draft.cut());
+            if (draft.tenths() != null) {
+                db.update("INSERT INTO ratings (viewing_id, score_tenths) VALUES (?, ?)", id, draft.tenths());
+            }
+            return new Saved(one(owner, id), true);
+        });
+    }
+}

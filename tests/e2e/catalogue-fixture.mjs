@@ -10,6 +10,7 @@ const all = [...shelf, films[1]]
 const many = Array.from({length: 62}, (_, i) => movie(74000 + i, 'Short ' + (i + 1), 2020))
 let retry = false
 let queries = 0
+let offline = false
 
 createServer((req, res) => {
   const { pathname, searchParams: params } = new URL(req.url, 'http://127.0.0.1')
@@ -34,6 +35,11 @@ createServer((req, res) => {
       title === 'Sparse' ? [{...movie(72001, 'Sparse'), poster_path: '/bad.jpg'}] :
       ['Last Light','Retry','Rock & Roll + ½?'].includes(title) ? films : []
     return reply({ page, total_pages: Math.ceil(found.length / 20), results: found.slice((page-1)*20,page*20) })
+  }
+  if (pathname === '/3/movie/77003') {
+    if (offline) return reply({}, 503)
+    offline = true
+    return reply(movie(77003,'Island Cinema',2001))
   }
   if (pathname === '/3/movie/72001') return reply({...movie(72001,'Sparse'), runtime:0, overview:' '})
   const current = all.find(f => pathname === '/3/movie/' + f.id)

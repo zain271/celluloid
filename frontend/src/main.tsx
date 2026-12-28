@@ -5,6 +5,7 @@ import '@fontsource/playfair-display/latin-400-italic.css'
 import '@fontsource/playfair-display/latin-400.css'
 import './style.css'
 import './catalogue.css'
+import './diary.css'
 import App from './App'
 
 createRoot(document.getElementById('root')!).render(
