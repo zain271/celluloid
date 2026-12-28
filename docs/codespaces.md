@@ -4,6 +4,8 @@
 
 Use one two-core codespace for the project. All terminal examples below use Bash. The client and API run in the development container. Docker Compose runs PostgreSQL 17 and the Mailpit test inbox. No credentials or database are needed on the laptop.
 
+Set the [TMDB read token](film-search.md) before resuming for live movie data. Automated checks run without it.
+
 ## First start
 
 Open the branch containing the container definition. If you added the configuration to a running codespace, save all files and select **Codespaces: Rebuild Container** from the command palette. Use a normal rebuild. Files in the workspace survive a rebuild. Treat local database data and everything outside the workspace as disposable.

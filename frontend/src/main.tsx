@@ -4,6 +4,7 @@ import '@fontsource-variable/dm-sans/index.css'
 import '@fontsource/playfair-display/latin-400-italic.css'
 import '@fontsource/playfair-display/latin-400.css'
 import './style.css'
+import './catalogue.css'
 import App from './App'
 
 createRoot(document.getElementById('root')!).render(

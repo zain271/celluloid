@@ -2,11 +2,11 @@
 
 [Project](../../README.md) · [OpenAPI YAML](openapi.yaml) · [Acceptance tests](acceptance-tests.md) · [Data model](../architecture/data-model.md) · [Wireframes](../design/private-diary/README.md)
 
-**CEL-19 · Sprint 3 · Contract draft 0.2.0**
+**CEL-20 · Sprint 3 · Contract draft 0.3.0**
 
 Mira searches for *Last Light*, chooses the 2024 film, logs 8.9 and edits the same viewing to 9.1. A second member cannot inspect or change it, even with the exact URL.
 
-The [OpenAPI document](openapi.yaml) covers the milestone. Registration, session access and preferences run locally. Film search, viewing operations and recovery are planned. See the [account guide](../accounts.md) for local verification.
+The [OpenAPI document](openapi.yaml) covers the milestone. Registration, session access, preferences and the [film catalogue](../film-search.md) run locally. Viewing operations and recovery are planned. See the [account guide](../accounts.md) for local verification.
 
 ## Operation map
 
@@ -23,6 +23,7 @@ All paths below are relative to `/api/v1`. Use JSON for request and response bod
 | `GET /session` | `getSession` | Member | 200, signed-in handle |
 | `DELETE /session` | `signOut` | Member and CSRF | 204, expired session |
 | `GET /films?query=Last%20Light` | `searchFilms` | Public | 200, paged results |
+| `GET /films/trending` | `trendingFilms` | Public | 200, weekly titles |
 | `GET /films/{tmdbId}` | `getFilm` | Public | 200, film metadata |
 | `GET /viewings` | `listViewings` | Member | 200, own diary |
 | `POST /viewings` | `createViewing` | Member, CSRF and save key | 201, or 200 on an identical retry |
