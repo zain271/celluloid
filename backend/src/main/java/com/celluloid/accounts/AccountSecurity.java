@@ -34,6 +34,8 @@ class AccountSecurity {
                 .csrf(csrf -> csrf.csrfTokenRepository(new HttpSessionCsrfTokenRepository()))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
+                        // Only the SPA shell is public. Diary API calls still require a session.
+                        .requestMatchers(HttpMethod.GET, "/", "/films", "/films/*", "/diary", "/credits", "/index.html", "/assets/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/films", "/api/v1/films/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health/**", "/api/v1/session/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/session", "/api/v1/registration",
