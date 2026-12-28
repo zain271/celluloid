@@ -1,0 +1,64 @@
+name: Celluloid AWS preflight
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  verify:
+    name: Verify OIDC and Lightsail
+    if: github.repository == 'zain271/celluloid' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    env:
+      ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+      AWS_REGION: us-east-2
+      AWS_PAGER: ''
+    steps:
+      - name: Check role configuration
+        shell: bash
+        run: |
+          if [[ ! "$ROLE_ARN" =~ ^arn:aws:iam::[0-9]{12}:role/CelluloidGitHubDeployRole$ ]]; then
+            echo "::error::Check the AWS_ROLE_ARN repository secret and role name."
+            exit 1
+          fi
+          echo "::add-mask::$(cut -d: -f5 <<< "$ROLE_ARN")"
+
+      - name: Request temporary credentials through GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: us-east-2
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-session-name: celluloid-check-${{ github.run_id }}
+          role-duration-seconds: 900
+          mask-aws-account-id: true
+          retry-max-attempts: 3
+
+      - name: Verify assumed identity and list active Ohio container sizes
+        shell: bash
+        run: |
+          set -euo pipefail
+          account=$(cut -d: -f5 <<< "$ROLE_ARN")
+          expected="arn:aws:sts::${account}:assumed-role/CelluloidGitHubDeployRole/celluloid-check-${GITHUB_RUN_ID}"
+          actual=$(aws sts get-caller-identity --query Arn --output text)
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::Unexpected AWS identity."
+            exit 1
+          fi
+          echo 'PASS: temporary AWS role verified.'
+          sizes=$(aws lightsail get-container-service-powers --region us-east-2 --output json |
+            jq -er '[.powers[] | select(.isActive == true)] | if length == 0 then error("No active sizes") else .[] | [.powerId, .cpuCount, .ramSizeInGb, .price] | @tsv end')
+          {
+            echo '### AWS preflight passed'
+            echo 'Verified GitHub OIDC and read-only Lightsail access in Ohio. No resources created.'
+            echo
+            echo '| Power ID | vCPU | RAM (GB) | USD per node/month |'
+            echo '|---|---:|---:|---:|'
+            while IFS=$'\t' read -r power cpu ram price; do
+              printf '| %s | %s | %s | %s |\n' "$power" "$cpu" "$ram" "$price"
+            done <<< "$sizes"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo 'PASS: Lightsail capacity options retrieved.'
