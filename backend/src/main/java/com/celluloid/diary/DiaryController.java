@@ -55,6 +55,22 @@ class DiaryController {
         return diary.one(owner(member, expected), positive(viewingId, "viewingId", Long.MAX_VALUE));
     }
 
+    @PatchMapping(value = "/{viewingId}", consumes = "application/json")
+    Diary.Viewing edit(Principal member, @PathVariable String viewingId,
+            @RequestHeader(name = "X-Expected-Handle", required = false) String expected,
+            @RequestHeader(name = "X-Previous-Score-Tenths", required = false) String previous,
+            @RequestBody(required = false) byte[] body) {
+        return diary.edit(owner(member, expected), positive(viewingId, "viewingId", Long.MAX_VALUE),
+                NewViewing.changes(body), previous);
+    }
+
+    @DeleteMapping("/{viewingId}")
+    ResponseEntity<Void> delete(Principal member, @PathVariable String viewingId,
+            @RequestHeader(name = "X-Expected-Handle", required = false) String expected) {
+        diary.delete(owner(member, expected), positive(viewingId, "viewingId", Long.MAX_VALUE));
+        return ResponseEntity.noContent().build();
+    }
+
     private static long positive(String raw, String field, long max) {
         if (raw.matches("[1-9][0-9]{0,18}")) {
             try {
@@ -74,10 +90,11 @@ class DiaryController {
                 "errors", List.of(Map.of("field", e.field, "message", e.getMessage()))));
     }
 
-    @ExceptionHandler({ChangedSession.class, Diary.Missing.class, Diary.Conflict.class, Diary.Removed.class,
+    @ExceptionHandler({ChangedSession.class, Diary.ScoreChanged.class, Diary.Missing.class, Diary.Conflict.class, Diary.Removed.class,
             FilmLookup.NotFound.class, FilmLookup.Offline.class, DataAccessException.class, TransactionException.class})
     ResponseEntity<?> failure(RuntimeException e) {
         if (e instanceof ChangedSession) return error(401, "SIGN_IN_REQUIRED", "Account changed. Sign in again.");
+        if (e instanceof Diary.ScoreChanged) return error(409, "SCORE_CHANGED", "The saved score has changed.");
         if (e instanceof Diary.Missing) return error(404, "VIEWING_NOT_FOUND", "Viewing not found.");
         if (e instanceof FilmLookup.NotFound) return error(404, "FILM_NOT_FOUND", "Film not found.");
         if (e instanceof Diary.Conflict) return error(409, "SAVE_KEY_CONFLICT", "This save key was used for different input.");

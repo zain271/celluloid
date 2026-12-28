@@ -41,6 +41,8 @@ class AccountSecurity {
                         .requestMatchers("/api/v1/session", "/api/v1/preferences").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/viewings", "/api/v1/viewings/*").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/viewings").authenticated()
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/viewings/*").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/viewings/*").authenticated()
                         .anyRequest().denyAll())
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((req, res, e) -> unauthorized(res))
@@ -48,7 +50,8 @@ class AccountSecurity {
                             boolean personal = req.getRequestURI().equals("/api/v1/preferences")
                                     || req.getMethod().equals("DELETE");
                             if ((personal && req.getSession(false) == null)
-                                    || (req.getRequestURI().equals("/api/v1/viewings") && req.getUserPrincipal() == null
+                                    || ((req.getRequestURI().equals("/api/v1/viewings")
+                                    || req.getRequestURI().startsWith("/api/v1/viewings/")) && req.getUserPrincipal() == null
                                     && org.springframework.security.core.context.SecurityContextHolder.getContext()
                                         .getAuthentication() == null)) {
                                 unauthorized(res);

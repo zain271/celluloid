@@ -33,19 +33,41 @@ record NewViewing(int tmdbId, LocalDate date, Integer tenths, String note, Strin
         throw new Invalid("Idempotency-Key", "Supply one UUID for this save.");
     }
 
-    static NewViewing parse(byte[] body) {
+    private static JsonNode fields(byte[] body, Set<String> allowed) {
         JsonNode node;
         try {
             node = body == null ? null : JSON.readTree(body);
         } catch (JacksonException ex) {
             throw new Invalid("body", "Check the JSON fields.");
         }
-        if (node == null || !node.isObject() || !FIELDS.containsAll(node.propertyNames())) {
+        if (node == null || !node.isObject() || node.isEmpty() || !allowed.containsAll(node.propertyNames())) {
             throw new Invalid("body", "Supply only the allowed viewing fields.");
         }
+        return node;
+    }
+
+    static NewViewing parse(byte[] body) {
+        JsonNode node = fields(body, FIELDS);
         if (!node.path("tmdbId").isInt() || node.path("tmdbId").intValue() <= 0) {
             throw new Invalid("tmdbId", "Select a film.");
         }
+        return new NewViewing(node.path("tmdbId").intValue(), date(node), score(node.get("score")),
+                optional(node, "note", 4000), optional(node, "mood", 80),
+                optional(node, "format", 80), optional(node, "cut", 100));
+    }
+
+    // A present null clears a value. Missing properties must survive a partial update.
+    record Changes(Set<String> supplied, LocalDate date, Integer tenths, String note, String mood,
+                   String format, String cut) {}
+
+    static Changes changes(byte[] body) {
+        JsonNode node = fields(body, Set.of("watchedOn", "score", "note", "mood", "format", "cut"));
+        return new Changes(Set.copyOf(node.propertyNames()), node.has("watchedOn") ? date(node) : null,
+                score(node.get("score")), optional(node, "note", 4000), optional(node, "mood", 80),
+                optional(node, "format", 80), optional(node, "cut", 100));
+    }
+
+    private static LocalDate date(JsonNode node) {
         String day = node.path("watchedOn").asString("");
         LocalDate date;
         try {
@@ -56,9 +78,7 @@ record NewViewing(int tmdbId, LocalDate date, Integer tenths, String note, Strin
         } catch (DateTimeParseException e) {
             throw new Invalid("watchedOn", "Choose a valid date.");
         }
-        return new NewViewing(node.path("tmdbId").intValue(), date, score(node.get("score")),
-                optional(node, "note", 4000), optional(node, "mood", 80),
-                optional(node, "format", 80), optional(node, "cut", 100));
+        return date;
     }
 
     private static String optional(JsonNode node, String field, int max) {
