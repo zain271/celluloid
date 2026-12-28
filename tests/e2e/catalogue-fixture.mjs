@@ -1,0 +1,45 @@
+// Synthetic movie data for browser tests. No real requests or credentials.
+import { createServer } from 'node:http'
+
+const movie = (id, title, year) => ({id, title, release_date: year ? year + '-06-12' : '', poster_path: null})
+const films = [movie(70002, 'Last Light', 2024), movie(70001, 'Last Light', 1997)]
+const shelf = [films[0], ...['Night Train', 'Soft Focus', 'High Tide', 'The Orchard', 'On Reflection',
+  'Stray Signals', 'Amber', 'Evergreen', 'The Copyist', 'Moonrise', 'Small Hours']
+  .map((title, index) => movie(71001 + index, title, 2025 - index))]
+const all = [...shelf, films[1]]
+const many = Array.from({length: 62}, (_, i) => movie(74000 + i, 'Short ' + (i + 1), 2020))
+let retry = false
+let queries = 0
+
+createServer((req, res) => {
+  const { pathname, searchParams: params } = new URL(req.url, 'http://127.0.0.1')
+  function reply(body, status = 200) {
+    res.writeHead(status, {'Content-Type': 'application/json'})
+    res.end(JSON.stringify(body))
+  }
+  if (pathname === '/health') return reply({queries})
+  if (req.headers.authorization !== 'Bearer fixture-only') return reply({}, 401)
+  if (pathname === '/3/trending/movie/week') return reply({ results: shelf })
+  if (pathname === '/3/search/movie') {
+    queries++
+    if (params.get('include_adult') !== 'false') return reply({}, 400)
+    const title = params.get('query')
+    if (title === 'Stalled') return
+    if (title === 'Broken') return reply({unexpected: true})
+    if (title === 'Retry' && !retry) { retry = true; return reply({}, 429) }
+    if (title === 'Retry') retry = false
+    if (title === 'Denied') return reply({message:'never forward this'}, 401)
+    const page = Number(params.get('page'))
+    const found = title === 'Short' ? many : title === 'Unknown' ? [] :
+      title === 'Sparse' ? [{...movie(72001, 'Sparse'), poster_path: '/bad.jpg'}] :
+      ['Last Light','Retry','Rock & Roll + ½?'].includes(title) ? films : []
+    return reply({ page, total_pages: Math.ceil(found.length / 20), results: found.slice((page-1)*20,page*20) })
+  }
+  if (pathname === '/3/movie/72001') return reply({...movie(72001,'Sparse'), runtime:0, overview:' '})
+  const current = all.find(f => pathname === '/3/movie/' + f.id)
+  if (!current) return reply({}, 404)
+  if (params.get('append_to_response') !== 'credits,recommendations') return reply({},400)
+  return reply({...current, poster_path:'/test.jpg', backdrop_path:'/scene.jpg', runtime:98, overview:'A projectionist returns to the coast for a final screening.',
+    genres:[{name:'Drama'}], credits:{crew:[{name:'Jo Bell',job:'Director'}],cast:[{name:'Mira Rose',character:'Lou'}]},
+    recommendations:{results:all.filter(item=>item.id !== current.id)}})
+}).listen(4197, '127.0.0.1')

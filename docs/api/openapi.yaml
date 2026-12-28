@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: Celluloid private diary API
-  version: 0.2.0
-  description: CEL-19 contract draft for the first end-to-end milestone. All film IDs and examples are
-    synthetic. Account operations run locally. Film and diary endpoints are planned.
+  version: 0.3.0
+  description: CEL-20 contract draft for the first end-to-end milestone. All film IDs and examples are
+    synthetic. Account and catalogue operations run locally. Diary endpoints are planned.
 servers:
   - url: /api/v1
     description: Same-origin API base
@@ -304,9 +304,13 @@ paths:
           schema:
             type: string
             minLength: 1
+            maxLength: 200
             pattern: \S
           example: Last Light
-        - $ref: '#/components/parameters/Page'
+        - name: page
+          in: query
+          description: One-based page. Results beyond the first 10000 provider entries are empty.
+          schema: {type: integer, minimum: 1, maximum: 10000, default: 1}
         - $ref: '#/components/parameters/Size'
       responses:
         '200':
@@ -329,6 +333,22 @@ paths:
                 hasMore: false
         '400':
           $ref: '#/components/responses/InvalidLookup'
+        '503':
+          $ref: '#/components/responses/ProviderFailure'
+
+  /films/trending:
+    get:
+      tags: [Films]
+      operationId: trendingFilms
+      summary: Up to twelve weekly trending movies from TMDB
+      security: []
+      responses:
+        '200':
+          description: Single shelf, page 1 and hasMore false.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResults'
         '503':
           $ref: '#/components/responses/ProviderFailure'
 
@@ -996,6 +1016,10 @@ components:
             - 'null'
           format: uri
           pattern: ^https://
+        backdropUrl:
+          type: [string, 'null']
+          format: uri
+          pattern: '^https://'
         runtimeMinutes:
           type:
             - integer

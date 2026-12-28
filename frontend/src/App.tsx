@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { account, AccountError, type Member } from './accountApi'
+import Catalogue from './Catalogue'
 import StatusPage from './StatusPage'
 
 type Page = 'start' | 'login' | 'join' | 'confirm' | 'mood' | 'home'
@@ -49,6 +50,8 @@ function Entry() {
   function go(next: Page, notice = '') {
     setError('')
     setNote(notice)
+    if (next === 'home' && location.pathname === '/') history.replaceState(null, '', '/films')
+    if (next !== 'home') document.title = 'Celluloid · A personal film diary'
     setPage(next)
   }
 
@@ -64,7 +67,7 @@ function Entry() {
     let active = true
     account.current().then(user => { if (active) return enter(user) }).catch(reason => {
       if (!active) return
-      go('login')
+      go(location.pathname === '/' ? 'login' : 'home')
       if (reason.status !== 401) setError('Connection interrupted. Refresh to try again.')
     })
     return () => { active = false }
@@ -111,6 +114,7 @@ function Entry() {
   function signOut() {
     void run(async () => {
       await account.logout()
+      history.replaceState(null, '', '/')
       setMember(null)
       setMood(null)
       go('login', 'You’ve signed out.')
@@ -125,6 +129,9 @@ function Entry() {
     })
   }
 
+  if (page === 'home') return <Catalogue handle={member?.handle} mood={mood} busy={busy} error={error}
+    signIn={() => go('login')} signOut={signOut} editMood={() => go('mood')}/>
+
   const login = page === 'login'
   const creating = page === 'confirm'
   return (
@@ -133,17 +140,15 @@ function Entry() {
       <section className="panel" aria-busy={busy}>
         <nav aria-label="Account">
           {member ? <button onClick={signOut} disabled={busy}>Sign out</button>
-            : page === 'home' ? <button onClick={() => go('login')}>Sign in</button>
             : page !== 'start' && <button onClick={() => go('home')} disabled={busy}>
                 Continue as guest <span aria-hidden="true">↗</span>
               </button>}
         </nav>
         <div className="sheet" key={page}>
-          <p className="eyebrow">{page === 'home' ? 'Home' : page === 'mood' ? 'Your taste' : 'A personal film diary'}</p>
+          <p className="eyebrow">{page === 'mood' ? 'Your taste' : 'A personal film diary'}</p>
           <h1 ref={heading} tabIndex={-1}>{({
             start: 'Celluloid', login: 'Welcome back.', join: 'Join Celluloid.',
             confirm: 'Check your inbox.', mood: 'Pick a mood.',
-            home: member ? 'Hello, @' + member.handle + '.' : 'Welcome to Celluloid.',
           })[page]}</h1>
           {note && <p className="notice" role="status">{note}</p>}
           {error && <p role="alert">{error}</p>}
@@ -188,13 +193,6 @@ function Entry() {
             <div className="choices">{moods.map(item =>
               <button key={item} aria-pressed={mood === item} disabled={busy} onClick={() => choose(item)}>{item}</button>)}</div>
             <button disabled={busy} onClick={() => member && choose('Skip')}>Skip for now</button>
-          </>}
-          {page === 'home' && <>
-            <p className="lede">{member ? 'Your film diary is empty.' : 'Keep a private record of the films you watch and how they make you feel.'}</p>
-            {member && mood && <p>Favourite mood · {mood}</p>}
-            <button disabled={busy} className="primary" onClick={() => go(member ? 'mood' : 'join')}>
-              {member ? (mood ? 'Change mood' : 'Choose a mood') : 'Create account'} <span aria-hidden="true">→</span>
-            </button>
           </>}
         </div>
       </section>

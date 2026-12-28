@@ -8,7 +8,7 @@
 
 Celluloid will turn a request like that into a shortlist using mood, pacing and runtime filters. After the credits, you can record how the film felt, revisit an earlier rating and see which kinds of films you keep coming back to.
 
-**Sprint 3 · Accounts and film search.** [Account access](docs/accounts.md) now works locally with email verification, private accounts, session sign-in and an optional mood preference. Film search and diary entries are upcoming.
+**Sprint 3 · Accounts and film search.** [Account access](docs/accounts.md) now works locally with email verification, private accounts, session sign-in and an optional mood preference. [Film search](docs/film-search.md) is available to guests and members. Use a backend TMDB read token for live results. Diary logging is next.
 
 [CI and tests](docs/continuous-integration.md) · [Run in Codespaces](docs/codespaces.md) · [Run locally](docs/local-development.md) · [First migration](backend/src/main/resources/db/migration/V1__create_films.sql) · [Interactive diary wireframes](docs/design/private-diary/README.md)
 

@@ -15,8 +15,13 @@ export default defineConfig({
   },
   webServer: [
     {
+      command: 'node catalogue-fixture.mjs',
+      url: 'http://127.0.0.1:4197/health',
+      reuseExistingServer: false,
+    },
+    {
       command: 'java -jar target/celluloid-api-*.jar',
-      env: { CODESPACES: 'false' }, // Browser checks use loopback HTTP, even in Codespaces.
+      env: { CODESPACES: 'false', CELLULOID_CATALOGUE_TEST_PORT: '4197', TMDB_READ_TOKEN: '' }, // Browser checks use loopback HTTP, even in Codespaces.
       cwd: '../../backend',
       url: 'http://127.0.0.1:8080/actuator/health/readiness',
       timeout: 90_000,

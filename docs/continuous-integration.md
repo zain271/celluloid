@@ -6,7 +6,7 @@ Celluloid CI runs on pull requests targeting main, pushes to main and manual dis
 
 ## Run before pushing
 
-In a Linux Codespace, stop any development servers using ports 8080 or 4173. Keep Docker running. Start at the repository root.
+In a Linux Codespace, stop any development servers using ports 8080, 4173 or 4197. Keep Docker running. Start at the repository root.
 
 ```bash
 bash scripts/verify.sh --with-deps
@@ -16,9 +16,10 @@ The first run installs Chromium system packages inside the development container
 
 | Layer | Evidence | What a failure means |
 | --- | --- | --- |
-| [Vitest](../frontend/src/health.test.ts) | Six checks of health responses and network errors, followed by TypeScript and Vite builds | Check the readiness and liveness handling, types or bundled assets. |
+| [Vitest](../frontend/src/health.test.ts) | Health, network errors, film navigation and runtime formatting, followed by TypeScript and Vite builds | Check the readiness and liveness handling, types or bundled assets. |
 | [JUnit and Testcontainers](../backend/src/test/java/com/celluloid/FilmMigrationTest.java) | PostgreSQL 17 runs the Compose role script and Flyway migrations in a fresh container. Two releases can share a title. Duplicate provider IDs, blank titles and application DDL are rejected. A second migration run preserves both films. | Inspect the Maven test report. A missing Docker daemon fails the job. The test has no fallback to the development database. |
 | [Account checks](../tests/e2e/accounts.spec.ts) | Registration through Mailpit, session rotation, optional preferences, sign-out, duplicate handles, guest restrictions and throttling. JUnit checks code expiry and deployment settings. | Inspect the failed assertion and check local Mailpit on ports 1025 and 8025. |
+| [Catalogue](../tests/e2e/films.spec.ts) | Spring Boot calls the test provider on 127.0.0.1 port 4197 using synthetic releases. Verify guest lookup, selection, missing fields, retry, pagination, validation and the five-second deadline. | Check for port conflicts and inspect the Playwright step. No real token is required. |
 | [Playwright](../tests/e2e/preview.spec.ts) | A desktop check uses the compiled client and a real readiness response. A narrow viewport simulates one initial readiness outage, then retries against the real API. | Check the failed step, browser trace and whether port 8080 or 4173 is already occupied. |
 
 ## How the gate works
@@ -33,7 +34,7 @@ On a draft pull request, change only the expected heading in the first browser t
 
 ## Inspect a trace
 
-Only failed readiness tests retain traces. Account tests disable traces, video and screenshots. The upload step selects only trace.zip files and keeps them for three days. Startup failures before a test begins may have no trace. Review the Actions step logs in that case.
+Failed catalogue and readiness tests retain traces. Account tests disable traces, video and screenshots. The upload step selects only trace.zip files and keeps them for three days. Startup failures before a test begins may have no trace. Review the Actions step logs in that case.
 
 Download the artifact, extract it and use the local viewer from tests/e2e with `npm run show-trace -- /path/to/trace.zip`. For a local failure, use the trace path printed by Playwright.
 

@@ -134,7 +134,7 @@ input:focus { border-color: var(--gold); outline: 2px solid #f5d39833; outline-o
 .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 26px 0; }
 .choices button, .retry { border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
 .choices button:hover, .choices button[aria-pressed=true] { border-color: var(--gold); }
-main:not(.spread) { width: min(90%, 680px); margin: 12vh auto; }
+main:has(> .health) { width: min(90%, 680px); margin: 12vh auto; }
 .health { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 24px; }
 .retry { display: flex; align-items: center; gap: 10px; }
 [data-state=ready] { color: #a3ddba; }
