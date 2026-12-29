@@ -1,0 +1,107 @@
+name: Celluloid restricted deployment
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Check locally, deploy once to the empty pilot, or retest an active pilot
+        type: choice
+        options: [check, deploy, smoke]
+        default: check
+        required: true
+      confirmation:
+        description: For deploy enter DEPLOY celluloid Ohio, for smoke enter TEST celluloid Ohio
+        type: string
+        required: false
+
+permissions: {}
+concurrency:
+  group: celluloid-pilot-ohio
+  cancel-in-progress: false
+
+jobs:
+  pilot:
+    if: github.repository == 'zain271/celluloid' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    env:
+      OPERATION: ${{ inputs.operation }}
+      AWS_REGION: us-east-2
+      AWS_PAGER: ''
+      PILOT_CLASSES: ${{ github.workspace }}/../celluloid-pilot-classes
+    steps:
+      - name: Require current main and successful CI for cloud operations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONFIRM: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          case "$OPERATION" in
+            check) exit 0 ;;
+            deploy) [[ "$CONFIRM" == 'DEPLOY celluloid Ohio' ]] ;;
+            smoke) [[ "$CONFIRM" == 'TEST celluloid Ohio' ]] ;;
+            *) exit 1 ;;
+          esac
+          [[ "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA" |
+            jq -e --arg sha "$GITHUB_SHA" '.workflow_runs[0] | .head_sha == $sha and .conclusion == "success"' >/dev/null
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        if: inputs.operation != 'smoke'
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify exact image and restricted profile against disposable PostgreSQL
+        if: inputs.operation != 'smoke'
+        run: |
+          set -euo pipefail
+          mkdir -p "$PILOT_CLASSES"
+          bash scripts/check-container.sh
+          bash scripts/check-pilot.sh
+      - name: Verify pinned AWS Lightsail plugin
+        if: inputs.operation != 'smoke'
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl --proto '=https' --proto-redir '=https' -fsSL --retry 2 -o light.tgz https://github.com/aws/lightsailctl/releases/download/v1.0.8/lightsailctl_1.0.8_linux_amd64.tar.gz
+          echo '73108f256907306ddd7fc90ff9209b8e9b256a14586c31d63222b4f58281d146  light.tgz' | sha256sum -c -
+          mkdir light
+          tar -xzf light.tgz -C light lightsailctl
+          echo "$RUNNER_TEMP/light" >> "$GITHUB_PATH"
+      - name: Assume existing deployment role
+        if: inputs.operation != 'check'
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-2
+          role-session-name: celluloid-release-${{ github.run_id }}
+          role-duration-seconds: 1800
+          mask-aws-account-id: true
+          retry-max-attempts: 3
+      - name: Verify assumed identity
+        if: inputs.operation != 'check'
+        env:
+          ROLE: ${{ secrets.AWS_ROLE_ARN }}
+        run: |
+          set -euo pipefail
+          [[ "$ROLE" =~ ^arn:aws:iam::[0-9]{12}:role/CelluloidGitHubDeployRole$ ]]
+          account=$(cut -d: -f5 <<< "$ROLE")
+          [[ "$(aws sts get-caller-identity --query Arn --output text)" == "arn:aws:sts::${account}:assumed-role/CelluloidGitHubDeployRole/celluloid-release-$GITHUB_RUN_ID" ]]
+      - name: Deploy once or repeat the HTTPS checks
+        if: inputs.operation != 'check'
+        env:
+          NEON_HOST: ${{ inputs.operation == 'deploy' && secrets.NEON_HOST || '' }}
+          DB_APP_PASSWORD: ${{ inputs.operation == 'deploy' && secrets.DB_APP_PASSWORD || '' }}
+          DB_MIGRATION_PASSWORD: ${{ inputs.operation == 'deploy' && secrets.DB_MIGRATION_PASSWORD || '' }}
+          TMDB_READ_TOKEN: ${{ inputs.operation == 'deploy' && secrets.TMDB_READ_TOKEN || '' }}
+          PILOT_GATE: ${{ secrets.PILOT_GATE }}
+          PILOT_ONE: ${{ secrets.PILOT_ONE }}
+          PILOT_TWO: ${{ secrets.PILOT_TWO }}
+        run: python3 -B infrastructure/aws/pilot/deploy.py

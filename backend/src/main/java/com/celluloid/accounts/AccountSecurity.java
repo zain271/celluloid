@@ -25,14 +25,19 @@ class AccountSecurity {
     }
 
     @Bean
-    SecurityFilterChain security(HttpSecurity http, HttpSessionSecurityContextRepository sessions)
+    SecurityFilterChain security(HttpSecurity http, HttpSessionSecurityContextRepository sessions,
+            org.springframework.core.env.Environment environment)
             throws Exception {
         return http
                 .securityContext(context -> context.securityContextRepository(sessions))
                 .requestCache(cache -> cache.disable())
                 .logout(logout -> logout.disable())
                 .csrf(csrf -> csrf.csrfTokenRepository(new HttpSessionCsrfTokenRepository()))
-                .authorizeHttpRequests(auth -> auth
+                .authorizeHttpRequests(auth -> {
+                    if (environment.matchesProfiles("pilot")) {
+                        auth.requestMatchers("/api/v1/registration", "/api/v1/registration/**").denyAll();
+                    }
+                    auth
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                         // Only the SPA shell is public. Diary API calls still require a session.
                         .requestMatchers(HttpMethod.GET, "/", "/films", "/films/*", "/diary", "/credits", "/index.html", "/assets/**").permitAll()
@@ -45,7 +50,8 @@ class AccountSecurity {
                         .requestMatchers(HttpMethod.POST, "/api/v1/viewings").authenticated()
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/viewings/*").authenticated()
                         .requestMatchers(HttpMethod.DELETE, "/api/v1/viewings/*").authenticated()
-                        .anyRequest().denyAll())
+                        .anyRequest().denyAll();
+                })
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((req, res, e) -> unauthorized(res))
                         .accessDeniedHandler((req, res, e) -> {

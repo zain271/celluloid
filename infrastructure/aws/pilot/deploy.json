@@ -1,0 +1,26 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "OhioRegistryAndRead",
+      "Effect": "Allow",
+      "Action": [
+        "lightsail:GetContainerServices",
+        "lightsail:GetContainerImages",
+        "lightsail:CreateContainerServiceRegistryLogin"
+      ],
+      "Resource": "*",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "us-east-2"}}
+    },
+    {
+      "Sid": "PublishOnlyToTaggedOhioService",
+      "Effect": "Allow",
+      "Action": [
+        "lightsail:RegisterContainerImage",
+        "lightsail:CreateContainerServiceDeployment"
+      ],
+      "Resource": "arn:aws:lightsail:us-east-2:*:ContainerService/*",
+      "Condition": {"StringEquals": {"aws:ResourceTag/Project": "Celluloid"}}
+    }
+  ]
+}
