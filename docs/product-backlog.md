@@ -61,7 +61,7 @@ Read down the table for the suggested pickup order. An item may start once its d
 | [B11](#b11) | Deploy the private diary to AWS and smoke-test it | E5 | P0 | B09, B10 |
 | [B12](#b12) | Recover access and manage account settings | E2 | P1 | B06 |
 | [B13](#b13) | Keep rewatch history and manage diary entries | E2 | P1 | B09 |
-| [B14](#b14) | Rate a viewing by seven weighted aspects | E2 | P1 | B13 |
+| [B14](#b14) | Rate a viewing by six weighted aspects | E2 | P1 | B13 |
 | [B15](#b15) | Curate a small discovery catalogue | E3 | P1 | B07 |
 | [B16](#b16) | Find films by mood, pace and available time | E3 | P1 | B15 |
 | [B17](#b17) | Save films and filter discovery by viewing history | E3 | P1 | B13, B16 |
@@ -224,12 +224,12 @@ Scope · FR-15, FR-16, FR-17, FR-22, NFR-07  /  Verification · V-04, V-05
 
 ### B14
 
-**Rate a viewing by seven weighted aspects** · Story
+**Rate a viewing by six weighted aspects** · Story
 
 As a member, I want to explain a score and see how each aspect affects it.
 
-- Show fixed weights, allow partial input and compute the result on the server. Verify the 8.6, 5.0 and 9.995 examples from the specification.
-- Preserve aspect scores on edit, warn before switching away and show gold only for exact perfection. Test a failed write rolls back all aspect changes.
+- Show fixed weights, allow partial input and compute the result on the server. Verify the 8.6, 5.0 and 9.99 examples from the specification.
+- Preserve aspect scores on edit, explain what will be saved when switching modes and show gold only for exact perfection. Test a failed write rolls back all aspect changes.
 
 Scope · FR-18, FR-19, FR-20, NFR-01, NFR-07  /  Verification · V-04
 

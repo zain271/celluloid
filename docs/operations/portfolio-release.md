@@ -25,9 +25,9 @@ Use actual Jira keys. Create separate follow-up stories for the single-service b
 
 Move [B14](../product-backlog.md#b14) into this sprint. Record a dependency adjustment in Jira because B13 includes collection work beyond this release. Existing separate viewings and editing cover the scoring prerequisites. Test that changing a rewatch does not change another viewing. Keep full B13 open.
 
-- Keep Quick as the default. Offer Breakdown in the log and editor. Reuse the numeric controls and show the seven [fixed weights](../project-charter.md#rating-weights) behind an information button. No custom weighting or extra charts.
+- Keep Quick as the default. Offer Breakdown in the log and editor. Reuse the numeric controls and show the six [fixed weights](../project-charter.md#rating-weights) behind an information button. No custom weighting or extra charts.
 - Store the mode and aspect tenths per viewing in a forward migration. Existing scores remain Quick. Compute on the server and preview in React. Skip blank fields, include explicit zero, reject an empty breakdown and normalize by the entered weights. Warn before dropping entered aspects. Save changes atomically with owner isolation. Detect stale edits even when two breakdowns have equal totals.
-- Follow the [calculation examples](../requirements.md#rating-calculation). Impact 9 and story 8 gives 8.6. Story zero gives 5.0 with impact 9. A raw 9.995 displays 10.0 without gold. Only exact perfection gets gold. Verify cancellation, failed saves, clearing, reload, switching modes and mobile controls.
+- Follow the [calculation examples](../requirements.md#rating-calculation). Impact 9 and story 8 gives 8.6. Story zero gives 5.0 with impact 9. A raw 9.99 displays 10.0 without gold. Only exact perfection gets gold. Verify cancellation, failed saves, clearing, reload, switching modes and mobile controls.
 
 ## Proposed deployment
 

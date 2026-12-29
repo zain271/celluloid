@@ -1,10 +1,12 @@
+import type { Scores, RatingInput } from './weights'
 import type { Film } from './films'
 import { request, write } from './accountApi'
 
 export const prompts = ['mood', 'note', 'format', 'cut'] as const
 export type Prompt = typeof prompts[number]
-export type Draft = Record<Prompt, string | null> & { tmdbId: number; watchedOn: string; score: number | null }
-export type Entry = Omit<Draft,'tmdbId'> & {id: string; film: Film; visibility: 'PRIVATE'; createdAt: string}
+type Details = Record<Prompt, string | null> & { tmdbId: number; watchedOn: string }
+export type Draft = Details & RatingInput
+export type Entry = Omit<Details,'tmdbId'> & {score: number | null; aspects: Scores | null; breakdownKey: string | null; id: string; film: Film; visibility: 'PRIVATE'; createdAt: string}
 type Page = {items: Entry[]; hasMore: boolean; page: number}
 
 export function listEntries(handle: string, page: number, id?: number, signal?: AbortSignal) {
@@ -76,9 +78,9 @@ export function getEntry(handle: string, id: string, signal?: AbortSignal) {
   })
 }
 
-export function updateScore(handle: string, entry: Entry, score: number | null) {
-  return write<Entry>('viewings/' + entry.id, 'PATCH', {score}, {
+export function updateScore(handle: string, entry: Entry, rating: RatingInput) {
+  return write<Entry>('viewings/' + entry.id, 'PATCH', rating, {
     'X-Expected-Handle': handle,
-    'X-Previous-Score-Tenths': entry.score === null ? 'unrated' : String(Math.round(entry.score * 10)),
+    'X-Previous-Score-Tenths': entry.breakdownKey ?? (entry.score === null ? 'unrated' : String(Math.round(entry.score * 10))),
   })
 }

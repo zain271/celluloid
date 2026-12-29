@@ -8,7 +8,7 @@
 
 Celluloid will turn a request like that into a shortlist using mood, pacing and runtime filters. After the credits, you can record how the film felt, revisit an earlier rating and see which kinds of films you keep coming back to.
 
-**Sprint 4 · Private diary.** [Account access](docs/accounts.md) now works locally with email verification, private accounts, session sign-in and an optional mood preference. [Film search](docs/film-search.md) is available to guests and members. Use a backend TMDB read token for live results. Members can [log a private viewing](docs/private-viewing.md), customize the prompts, switch between Journal and Posters and correct a score in either view.
+**Sprint 5 · Private diary and weighted ratings.** [Account access](docs/accounts.md) now works locally with email verification, private accounts, session sign-in and an optional mood preference. [Film search](docs/film-search.md) is available to guests and members. Use a backend TMDB read token for live results. Members can [log a private viewing](docs/private-viewing.md), customize the prompts, switch between Journal and Posters and correct a score in either view. Use **Quick Score** or [**Breakdown**](docs/private-viewing.md#rate-by-aspect) when logging or editing a viewing.
 
 [CI and tests](docs/continuous-integration.md) · [Run in Codespaces](docs/codespaces.md) · [Run locally](docs/local-development.md) · [First migration](backend/src/main/resources/db/migration/V1__create_films.sql) · [Interactive diary wireframes](docs/design/private-diary/README.md)
 
@@ -20,7 +20,7 @@ Celluloid will turn a request like that into a shortlist using mood, pacing and 
 | --- | --- |
 | **Discover** | Choose up to three moods and set limits such as runtime and language. Each result explains why it fits. If nothing matches, you decide which filter to relax. |
 | **Film diary** | Save each viewing separately. A second screening can change your current rating while preserving your first impression. Notes are private by default. |
-| **Two ways to rate** | Enter a score like **8.9/10** or rate up to seven aspects with [fixed weights](docs/project-charter.md#rating-weights). An unrated viewing is valid too. |
+| **Two ways to rate** | Enter a score like **8.9/10** or rate up to six aspects with [fixed weights](docs/project-charter.md#rating-weights). An unrated viewing is valid too. |
 | **Taste Radar** | Compare the films you watch with the ones you rate **8.0 or higher**. Start with genres, then switch to moods. |
 | **Three Frames** | Tell a story through three images from one film or a still from each of three films. Pair them with a caption, favourites and collections on your profile. |
 

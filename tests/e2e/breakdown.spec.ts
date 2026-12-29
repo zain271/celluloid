@@ -1,0 +1,121 @@
+import { expect, test } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import { api, member } from './test-member'
+
+test.use({trace:'off', screenshot:'off', video:'off'})
+const endpoint = api + 'viewings'
+
+for (const width of [1440,390,320]) {
+  test('breakdown survives reload, mode changes and clearing at '+width, async ({page}) => {
+    await page.setViewportSize({width,height:width === 320 ? 680 : 844})
+    await member(page.request)
+    await page.route('https://image.tmdb.org/**', route => route.abort())
+    await page.goto('/films/70002')
+    await page.getByRole('button',{name:/Log film/}).click()
+    const dialog = page.getByRole('dialog')
+    const click = (name:string) => dialog.getByRole('button',{name,exact:true}).click()
+    const total = dialog.locator('.total strong')
+    const field = (name:string) => dialog.getByLabel(name,{exact:true})
+    await click('Breakdown')
+    await expect(total).toHaveText('—')
+    await click('How your score is calculated')
+    await expect(dialog.getByRole('tooltip')).toContainText('25%')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeVisible()
+    await click('About Personal Impact')
+    await expect(dialog.getByRole('tooltip')).toContainText('laugh')
+    await field('Personal Impact').fill('9')
+    await field('Screenplay & Story').fill('8')
+    await expect(total).toHaveText('8.6')
+    await click('Quick Score')
+    await expect(dialog.getByRole('note')).toContainText('unrated')
+    await click('Breakdown')
+    await expect(total).toHaveText('8.6')
+    await field('Screenplay & Story').fill('0')
+    await expect(total).toHaveText('5.0')
+    expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true)
+    await click('Save to diary')
+    await page.getByRole('link',{name:/Open diary/}).click()
+    await expect(page.locator('.badge')).toContainText('5.0')
+    await page.reload()
+    await page.getByText('View breakdown').click()
+    await expect(page.locator('.saved-parts')).toContainText('0.0')
+    await page.locator('.edit-rating').click()
+    await expect(field('Personal Impact')).toHaveValue('9.0')
+    await click('Clear Screenplay & Story')
+    await expect(total).toHaveText('9.0')
+    for (const name of ['Personal Impact','Screenplay & Story','Direction & Pacing','Acting','Cinematography']) {
+      await field(name).fill('10')
+    }
+    await field('Sound & Music').fill('9.9')
+    await expect(total).toHaveText('10.0')
+    await expect(total).toHaveCSS('color','rgb(61, 233, 136)')
+    await click('Save score')
+    // The old 5.0 is also non-perfect. Wait for the committed change before reloading.
+    await expect(dialog).toBeHidden()
+    await expect(page.locator('.badge')).toContainText('10.0')
+    await expect(page.locator('.badge')).toHaveAttribute('data-perfect','false')
+    await page.reload()
+    await expect(page.locator('.badge')).toHaveCSS('color','rgb(61, 233, 136)')
+    await page.locator('.edit-rating').click()
+    await field('Sound & Music').fill('10')
+    await click('Save score')
+    await expect(page.locator('.badge')).toHaveCSS('color','rgb(255, 218, 117)')
+    await page.locator('.edit-rating').click()
+    await click('Clear all')
+    await click('Save score')
+    await expect(page.locator('.badge')).toHaveText('Unrated')
+    await expect(page.locator('.saved-parts')).toHaveCount(0)
+  })
+}
+
+test('breakdown retries and conflicts compare inputs even at identical totals', async ({request}) => {
+  const headers = {...await member(request), 'Idempotency-Key':randomUUID()}
+  const data = {tmdbId:70002, watchedOn:'2026-12-29', aspects:{impact:8,story:8}}
+  const post = (body:object) => request.post(endpoint,{headers,data:body})
+  const first = await post(data)
+  expect(first.status()).toBe(201)
+  const entry = await first.json()
+  expect(entry.score).toBe(8)
+  expect((await post({...data, aspects:{story:8,impact:8}})).status()).toBe(200)
+  expect((await post({...data, aspects:{acting:8}})).status()).toBe(409)
+  const path = endpoint+'/'+entry.id
+  const change = (body:object, key=entry.breakdownKey) => request.patch(path,{
+    headers:{...headers,'X-Previous-Score-Tenths':key},data:body})
+  for (const body of [{aspects:{}},{aspects:{sound:8.99}},{aspects:{mood:1}},{aspects:{impact:7},score:9}]) {
+    expect((await change(body)).status()).toBe(400)
+  }
+  const changed = await change({aspects:{acting:8}})
+  expect(changed.status()).toBe(200)
+  const updated = await changed.json()
+  expect(updated.aspects).toEqual({acting:8})
+  expect((await change({aspects:{acting:8}})).status()).toBe(200)
+  expect((await change({score:8})).status()).toBe(409)
+  expect((await change({score:8},'80')).status()).toBe(409)
+  const quick = await change({score:8}, updated.breakdownKey)
+  expect(await quick.json()).toMatchObject({score:8,aspects:null})
+})
+
+test.describe('touch controls', () => {
+  test.use({ hasTouch:true, viewport:{width:390,height:844} })
+  test('tap for help and adjust an optional score', async ({page}) => {
+    await member(page.request)
+    await page.route('https://image.tmdb.org/**', route => route.abort())
+    await page.goto('/films/70002')
+    await page.getByRole('button',{name:/Log film/}).tap()
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button',{name:'Breakdown',exact:true}).tap()
+    const help = dialog.getByRole('button',{name:'About Acting'})
+    await help.tap()
+    await expect(dialog.getByRole('tooltip')).toContainText('chemistry')
+    await help.tap()
+    await expect(dialog.getByRole('tooltip')).toHaveCount(0)
+    const slider = dialog.getByRole('slider',{name:'Adjust Acting'})
+    await slider.tap()
+    await expect(dialog.locator('.total strong')).toHaveText('5.0')
+    await slider.press('ArrowRight')
+    await expect(dialog.locator('.total strong')).toHaveText('5.1')
+    await dialog.getByLabel('Acting',{exact:true}).fill('9.99')
+    await expect(dialog.getByRole('button',{name:'Save to diary'})).toBeDisabled()
+  })
+})

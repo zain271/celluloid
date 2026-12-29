@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: Celluloid private diary API
-  version: 0.5.0
-  description: CEL-22 contract draft for the first end-to-end milestone. All film IDs and examples are
+  version: 0.6.0
+  description: Private diary with Quick Score and weighted ratings. All film IDs and examples are
     synthetic. Account and catalogue operations run locally. The diary API supports private creation, reading, correction and deletion.
 servers:
   - url: /api/v1
@@ -616,8 +616,8 @@ paths:
         - name: X-Previous-Score-Tenths
           in: header
           required: false
-          description: Previous Quick score as integer tenths or unrated. A different stored score blocks an overwrite unless the target score already matches.
-          schema: {type: string, pattern: '^(unrated|[0-9]|[1-9][0-9]|100)$'}
+          description: Previous Quick score as integer tenths, unrated, or the original breakdownKey. Changing a stored breakdown requires its key. Exact retries succeed.
+          schema: {type: string, pattern: '^(unrated|[0-9]|[1-9][0-9]|100|v1:[a-z0-9,=]+)$'}
       requestBody:
         required: true
         content:
@@ -1092,9 +1092,27 @@ components:
           items:
             $ref: '#/components/schemas/FilmSummary'
 
+    AspectScore:
+      type: number
+      minimum: 0
+      maximum: 10
+      multipleOf: 0.1
+    Aspects:
+      type: object
+      description: The full set of rated aspects. Omit skipped aspects.
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        impact: {$ref: '#/components/schemas/AspectScore'}
+        story: {$ref: '#/components/schemas/AspectScore'}
+        direction: {$ref: '#/components/schemas/AspectScore'}
+        cinematography: {$ref: '#/components/schemas/AspectScore'}
+        acting: {$ref: '#/components/schemas/AspectScore'}
+        sound: {$ref: '#/components/schemas/AspectScore'}
     NewViewing:
       type: object
       additionalProperties: false
+      not: {required: [score, aspects]}
       required:
         - tmdbId
         - watchedOn
@@ -1103,6 +1121,8 @@ components:
           $ref: '#/components/schemas/TmdbId'
         watchedOn:
           $ref: '#/components/schemas/Date'
+        aspects:
+          $ref: '#/components/schemas/Aspects'
         score:
           $ref: '#/components/schemas/Score'
         note:
@@ -1130,10 +1150,13 @@ components:
     ViewingChanges:
       type: object
       additionalProperties: false
-      required: []
+      not: {required: [score, aspects]}
+      minProperties: 1
       properties:
         watchedOn:
           $ref: '#/components/schemas/Date'
+        aspects:
+          $ref: '#/components/schemas/Aspects'
         score:
           $ref: '#/components/schemas/Score'
         note:
@@ -1177,6 +1200,13 @@ components:
           $ref: '#/components/schemas/FilmSummary'
         watchedOn:
           $ref: '#/components/schemas/Date'
+        aspects:
+          anyOf:
+            - $ref: '#/components/schemas/Aspects'
+            - type: 'null'
+        breakdownKey:
+          type: [string, 'null']
+          description: Opaque value for X-Previous-Score-Tenths when editing a breakdown.
         score:
           $ref: '#/components/schemas/Score'
         note:

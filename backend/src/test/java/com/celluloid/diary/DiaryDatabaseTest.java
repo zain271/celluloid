@@ -55,12 +55,18 @@ class DiaryDatabaseTest {
         long a = diary.owner("alpha");
         long b = diary.owner("bravo");
         var key = UUID.randomUUID();
-        var draft = new NewViewing(70002, LocalDate.of(2026,12,24), 89, "Private", "Wistful", "35 mm", "Festival");
-        var entry = diary.save(a, key, draft).entry();
-        long id = Long.parseLong(entry.id());
-
+        var draft = new NewViewing(70002, LocalDate.of(2026,12,24), 89, "Private", "Wistful", "35 mm", "Festival", null);
+        db.update("INSERT INTO save_receipts (owner_id,request_id,payload_fingerprint) VALUES (?,?,?)",
+                a, key, draft.fingerprint());
+        long id = db.queryForObject("""
+                INSERT INTO viewings (owner_id,request_id,film_id,watched_on,note,mood,format,cut)
+                SELECT ?,?,id,?,?,?,?,? FROM films WHERE tmdb_id=70002 RETURNING id
+                """, Long.class, a, key, draft.date(), draft.note(), draft.mood(), draft.format(), draft.cut());
+        db.update("INSERT INTO ratings (viewing_id,score_tenths) VALUES (?,89)",id);
         Flyway.configure().dataSource(url, "celluloid_migrator", MIGRATOR).load().migrate();
-        assertEquals(entry, diary.one(a, id));
+        var entry = diary.one(a, id);
+        assertNull(entry.aspects());
+        assertEquals(new BigDecimal("8.9"), entry.score());
         var edit = patch("{\"score\":9.1}");
         assertThrows(Diary.Missing.class, () -> diary.one(b, id));
         assertThrows(Diary.Missing.class, () -> diary.edit(b, id, edit, null));
@@ -68,7 +74,7 @@ class DiaryDatabaseTest {
         assertTrue(diary.list(b, null, 1, 10).items().isEmpty());
         var corrected = diary.edit(a, id, edit, "89");
         assertEquals(new Diary.Viewing(entry.id(), entry.film(), entry.watchedOn(), new BigDecimal("9.1"),
-                "Private", "Wistful", "35 mm", "Festival", "PRIVATE", entry.createdAt()), corrected);
+                "Private", "Wistful", "35 mm", "Festival", "PRIVATE", entry.createdAt(), null, null), corrected);
         assertEquals(corrected, diary.save(a, key, draft).entry());
         assertEquals(1, db.queryForObject("SELECT count(*) FROM viewings", Integer.class));
         assertEquals(91, db.queryForObject("SELECT score_tenths FROM ratings", Integer.class));
@@ -84,7 +90,17 @@ class DiaryDatabaseTest {
         assertEquals(0, db.queryForObject("SELECT count(*) FROM ratings", Integer.class));
         diary.edit(a, id, patch("{\"score\":0}"), "unrated");
         assertEquals(0, db.queryForObject("SELECT score_tenths FROM ratings", Integer.class));
+        var weighted = diary.edit(a, id, patch("""
+                {"aspects":{"impact":9,"story":8}}
+                """), "0");
+        assertEquals(new BigDecimal("8.6"), weighted.score());
+        assertEquals(2, db.queryForObject("SELECT count(*) FROM rating_aspects", Integer.class));
+        assertThrows(DataIntegrityViolationException.class, () -> diary.edit(a, id, patch("""
+                {"aspects":{"sound":4},"note":"reject"}
+                """), weighted.breakdownKey()));
+        assertEquals(weighted, diary.one(a, id));
         diary.delete(a, id);
+        assertEquals(0, db.queryForObject("SELECT count(*) FROM rating_aspects", Integer.class));
         assertEquals(0, db.queryForObject("SELECT count(*) FROM ratings", Integer.class));
         assertThrows(Diary.Removed.class, () -> diary.save(a, key, draft));
     }

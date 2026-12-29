@@ -1,7 +1,9 @@
+import { perfect } from './weights'
+import { ratingInk, SavedParts } from './Rating'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { AccountError } from './accountApi'
 import EditScore from './EditScore'
-import { getEntry, listEntries, preference, prettyDate, remember, scoreInk, type Entry } from './viewing'
+import { getEntry, listEntries, preference, prettyDate, remember, type Entry } from './viewing'
 import { Artwork, Private } from './LogFilm'
 
 function Viewing({entry, grid, edit}: {entry:Entry; grid:boolean; edit: () => void}) {
@@ -19,12 +21,13 @@ function Viewing({entry, grid, edit}: {entry:Entry; grid:boolean; edit: () => vo
       <h3><a href={'/films/' + film.tmdbId}>{film.title}</a> <small>{film.releaseYear}</small></h3>
       {!grid && extras.length > 0 && <p className="tags">{extras.join('  ·  ')}</p>}
       {!grid && note && <p className="memory">{note}</p>}
+      {entry.aspects && <SavedParts parts={entry.aspects}/>}
     </div>
     <button className="edit-rating" type="button" onClick={edit} aria-haspopup="dialog"
       title={score === null ? 'Add score' : 'Edit score'}
       aria-label={(score === null ? 'Add score' : 'Edit score') + ' for ' + film.title + ', ' + prettyDate(watchedOn) + ', ' + label}>
-      <span data-perfect={score === 10} className={'badge' + (score === null ? ' no-score' : '')}
-        style={{'--score-ink':scoreInk(score)} as CSSProperties}>
+      <span data-perfect={perfect(score,entry.aspects)} className={'badge' + (score === null ? ' no-score' : '')}
+        style={{'--score-ink':ratingInk(score,entry.aspects)} as CSSProperties}>
         {label}{score !== null && <small> / 10</small>}
       </span>
       <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none"
