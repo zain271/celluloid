@@ -13,12 +13,12 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-record NewViewing(int tmdbId, LocalDate date, Integer tenths, String note, String mood, String format, String cut) {
+record NewViewing(int tmdbId, LocalDate date, Integer tenths, String note, String mood, String format, String cut, Breakdown breakdown) {
     private static final JsonMapper JSON = JsonMapper.builder()
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS,
                     DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY, DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .build();
-    private static final Set<String> FIELDS = Set.of("tmdbId", "watchedOn", "score", "note", "mood", "format", "cut");
+    private static final Set<String> FIELDS = Set.of("tmdbId", "watchedOn", "score", "aspects", "note", "mood", "format", "cut");
 
     static final class Invalid extends RuntimeException {
         final String field;
@@ -51,20 +51,22 @@ record NewViewing(int tmdbId, LocalDate date, Integer tenths, String note, Strin
         if (!node.path("tmdbId").isInt() || node.path("tmdbId").intValue() <= 0) {
             throw new Invalid("tmdbId", "Select a film.");
         }
-        return new NewViewing(node.path("tmdbId").intValue(), date(node), score(node.get("score")),
+        var breakdown = Breakdown.parse(node);
+        return new NewViewing(node.path("tmdbId").intValue(), date(node), breakdown == null ? score(node.get("score")) : Integer.valueOf(breakdown.tenths()),
                 optional(node, "note", 4000), optional(node, "mood", 80),
-                optional(node, "format", 80), optional(node, "cut", 100));
+                optional(node, "format", 80), optional(node, "cut", 100), breakdown);
     }
 
     // A present null clears a value. Missing properties must survive a partial update.
     record Changes(Set<String> supplied, LocalDate date, Integer tenths, String note, String mood,
-                   String format, String cut) {}
+                   String format, String cut, Breakdown breakdown) {}
 
     static Changes changes(byte[] body) {
-        JsonNode node = fields(body, Set.of("watchedOn", "score", "note", "mood", "format", "cut"));
+        JsonNode node = fields(body, Set.of("watchedOn", "score", "aspects", "note", "mood", "format", "cut"));
+        var breakdown = Breakdown.parse(node);
         return new Changes(Set.copyOf(node.propertyNames()), node.has("watchedOn") ? date(node) : null,
-                score(node.get("score")), optional(node, "note", 4000), optional(node, "mood", 80),
-                optional(node, "format", 80), optional(node, "cut", 100));
+                breakdown == null ? score(node.get("score")) : Integer.valueOf(breakdown.tenths()), optional(node, "note", 4000), optional(node, "mood", 80),
+                optional(node, "format", 80), optional(node, "cut", 100), breakdown);
     }
 
     private static LocalDate date(JsonNode node) {
@@ -91,7 +93,7 @@ record NewViewing(int tmdbId, LocalDate date, Integer tenths, String note, Strin
         return value.isEmpty() ? null : value;
     }
 
-    private static Integer score(JsonNode raw) {
+    static Integer score(JsonNode raw) {
         if (raw == null || raw.isNull()) return null;
         if (raw.isNumber()) {
             BigDecimal value = raw.decimalValue();
@@ -104,6 +106,7 @@ record NewViewing(int tmdbId, LocalDate date, Integer tenths, String note, Strin
     String fingerprint() {
         // Canonical typed fields, independent of JSON key order or omitted optional fields.
         Object[] fields = {tmdbId, date.toString(), tenths, note, mood, format, cut, "PRIVATE"};
+        if (breakdown != null) fields = new Object[]{fields, breakdown.key()};
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(JSON.writeValueAsBytes(fields)));
         } catch (NoSuchAlgorithmException impossible) {

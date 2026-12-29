@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { Rating, useRating } from './Rating'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AccountError } from './accountApi'
-import { day, preference, prettyDate, prompts, readScore, remember, saveEntry, scoreColour, scoreInk,
+import { day, preference, prettyDate, prompts, remember, saveEntry,
   type Entry, type Prompt } from './viewing'
 import type { Details, Film } from './films'
 
@@ -18,45 +19,6 @@ export function Artwork({film}: {film: Film}) {
     <span className="entry-art missing" role="img" aria-label="Poster unavailable">{film.title}</span>
 }
 
-export function Rating({raw, change}: {raw: string; change: (raw: string) => void}) {
-  const score = readScore(raw)
-  const invalid = Number.isNaN(score)
-  const value = invalid ? null : score
-  const style = {'--score': scoreColour(value), '--score-ink':scoreInk(value)} as CSSProperties
-  function adjust(by: number) {
-    change((Math.min(100, Math.max(0, Math.round((value ?? 0) * 10) + by)) / 10).toFixed(1))
-  }
-  return <section className="quick" data-perfect={score === 10} aria-label="Quick rating" style={style}>
-    <div className="score-head">
-      <div><label htmlFor="score">Quick score</label>
-        {value === null && !invalid ? <span>Unrated</span> :
-          <button type="button" className="clear-score" onClick={() => change('')}>Clear rating</button>}
-      </div>
-      <div className="numeric">
-        <button type="button" aria-label="Decrease by 0.1" disabled={value === null || value <= 0} onClick={() => adjust(-1)}>−</button>
-        <input type="text" inputMode="decimal" id="score" value={raw} placeholder="—" autoComplete="off"
-          aria-invalid={invalid} aria-describedby={invalid ? 'score-problem' : undefined}
-          onChange={e => change(e.target.value)} onFocus={e => e.currentTarget.select()}
-          onBlur={() => {if (value !== null) change(value.toFixed(1))}}/>
-        <span>/ 10</span>
-        <button type="button" aria-label="Increase by 0.1" disabled={value === 10} onClick={() => adjust(1)}>+</button>
-      </div>
-    </div>
-    <div className={'scale' + (value === null ? ' blank' : '')}>
-      <div className="ticks" aria-hidden="true">
-        {Array.from({length:101},(_,i) => <i key={i} style={{background:scoreColour(i / 10)}}/>)}
-      </div>
-      <input type="range" min="0" max="10" step="0.1" value={value ?? 0} aria-label="Adjust score"
-        aria-valuetext={value === null ? 'Unrated' : value.toFixed(1) + ' out of 10'}
-        onChange={e => change(Number(e.target.value).toFixed(1))}
-        onClick={e => {if (value === null) change(Number(e.currentTarget.value).toFixed(1))}}
-        onKeyDown={e => {if (e.key === 'Home') change('0.0')}}/>
-    </div>
-    <div className="marks" aria-hidden="true">{[0,2,4,6,8,10].map(n => <span key={n}>{n}</span>)}</div>
-    {invalid && <p role="alert" id="score-problem">Enter 0 to 10 with at most one decimal place.</p>}
-  </section>
-}
-
 const labels: Record<Prompt,string> = {mood:'Feeling', note:'Private note', format:'Format', cut:'Film cut'}
 const ideas = {
   mood: ['Dreamlike','Melancholic','Comforting','Unsettling','Exhilarating','Bittersweet','Haunting','Hopeful'],
@@ -67,7 +29,7 @@ type Props = {film: Details; handle: string; close: () => void; success: (entry:
 export default function LogFilm({film, handle, close, success}: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [date, setDate] = useState(() => day())
-  const [raw, setRaw] = useState('')
+  const rating = useRating()
   const [showScore, setShowScore] = useState(() => preference(handle,'quick-score','yes') === 'yes')
   const [fields, setFields] = useState(() => prompts.filter(p =>
     preference(handle, 'log-fields', 'mood,note').split(',').includes(p)))
@@ -78,7 +40,7 @@ export default function LogFilm({film, handle, close, success}: Props) {
   const [uncertain, setUncertain] = useState(false)
   const [discard, setDiscard] = useState(false)
   const intent = useRef({body:'', key:''})
-  const score = showScore ? readScore(raw) : null
+  const score = showScore ? rating.score : null
   useEffect(() => {
     const node = dialog.current!
     node.showModal()
@@ -86,7 +48,7 @@ export default function LogFilm({film, handle, close, success}: Props) {
   }, [])
   function cancel() {
     if (busy) return
-    if (raw || date !== day() || Object.values(details).some(Boolean) || uncertain) setDiscard(true)
+    if (rating.started || date !== day() || Object.values(details).some(Boolean) || uncertain) setDiscard(true)
     else close()
   }
   function toggle(field: Prompt) {
@@ -98,7 +60,7 @@ export default function LogFilm({film, handle, close, success}: Props) {
     e.preventDefault()
     if (busy || discard || Number.isNaN(score) || !date) return
     const optional = (name: Prompt) => fields.includes(name) ? details[name].trim() || null : null
-    const draft = {tmdbId: film.tmdbId, watchedOn: date, score, mood: optional('mood'), note: optional('note'),
+    const draft = {tmdbId: film.tmdbId, watchedOn: date, ...(showScore ? rating.payload : {score:null}), mood: optional('mood'), note: optional('note'),
       format: optional('format'), cut: optional('cut')}
     const body = JSON.stringify(draft)
     if (body !== intent.current.body) intent.current = {body, key:crypto.randomUUID()}
@@ -144,7 +106,10 @@ export default function LogFilm({film, handle, close, success}: Props) {
                 onChange={e => setDate(e.target.value)}/>
             </div>
           </div>
-          {showScore && <Rating raw={raw} change={setRaw}/>}
+          {showScore && <Rating rating={rating}/>}
+          {!showScore && rating.started && <p className="mode-note" role="note">
+            Your rating is hidden. Show it in Customize fields to include it in this save.
+          </p>}
           <div className="personal">
             <strong>Entry details</strong>
             <button type="button" aria-expanded={custom} onClick={() => setCustom(!custom)}>
@@ -155,7 +120,7 @@ export default function LogFilm({film, handle, close, success}: Props) {
             <button type="button" aria-pressed={showScore} onClick={() => {
               remember(handle,'quick-score',showScore ? 'no' : 'yes')
               setShowScore(!showScore)
-            }}>{showScore ? '✓ ' : '+ '}Quick score</button>
+            }}>{showScore ? '✓ ' : '+ '}Rating</button>
             {prompts.map(p => <button type="button" key={p} aria-pressed={fields.includes(p)}
               onClick={() => toggle(p)}>{fields.includes(p) ? '✓ ' : '+ '}{labels[p]}</button>)}
           </div>}

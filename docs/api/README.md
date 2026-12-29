@@ -2,11 +2,11 @@
 
 [Project](../../README.md) · [OpenAPI YAML](openapi.yaml) · [Acceptance tests](acceptance-tests.md) · [Data model](../architecture/data-model.md) · [Wireframes](../design/private-diary/README.md)
 
-**CEL-22 · Sprint 4 · Contract draft 0.5.0**
+**Sprint 5 · Contract draft 0.6.0**
 
 Mira searches for *Last Light*, chooses the 2024 film, logs 8.9 and edits the same viewing to 9.1. A second member cannot inspect or change it, even with the exact URL.
 
-The [OpenAPI document](openapi.yaml) covers the milestone. Registration, session access, preferences and the [film catalogue](../film-search.md) run locally. [Private diary](../private-viewing.md) creation, reads, partial edits and owner deletion run locally. The web editor currently exposes Quick score changes. Account recovery remains planned. See the [account guide](../accounts.md) for local verification.
+The [OpenAPI document](openapi.yaml) covers the milestone. Registration, session access, preferences and the [film catalogue](../film-search.md) run locally. [Private diary](../private-viewing.md) creation, reads, partial edits and owner deletion run locally. The web editor supports Quick Score and Breakdown. Account recovery remains planned. See the [account guide](../accounts.md) for local verification.
 
 ## Operation map
 
@@ -93,6 +93,12 @@ X-Previous-Score-Tenths: 89
 ```
 
 Expect **200 OK** with `CorrectedViewing`. Only `score` changes. On PATCH, omitted fields retain their values and explicit null clears an optional field. A score of 0 remains a real rating. The body must contain at least one permitted field. The server rejects ownership, visibility, ID and film changes.
+
+### Breakdown ratings
+
+On POST or PATCH send `{"aspects":{"impact":9,"story":8}}` in place of the score field, alongside any other required fields. The server calculates 8.6. Each submitted map replaces the full set. Leave out skipped aspects. An empty map, unknown keys, null values, or a body containing both score and aspects returns 400. To clear either mode send `{"score":null}`. Omit both fields on PATCH to preserve the existing rating.
+
+Read the rounded `score`, the original `aspects` and the opaque `breakdownKey` from the response. The latter two are null outside Breakdown mode. Pass the previous key unchanged in `X-Previous-Score-Tenths` to change an existing breakdown. Use integer tenths for Quick or `unrated` for a blank score. A mismatch returns 409 unless the requested rating is already saved.
 
 The client sends the selected calendar date without time-zone conversion. Read numeric scores as exact decimals. Validate the range and tenths before multiplying by ten for storage. Reject 8.99 instead of rounding it. Translate 9.1 to 91 and back at the API boundary.
 

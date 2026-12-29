@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { AccountError } from './accountApi'
-import { Artwork, Rating } from './LogFilm'
-import { getEntry, prettyDate, readScore, scoreInk, updateScore, type Entry } from './viewing'
+import { Rating, ratingInk, SavedParts, useRating } from './Rating'
+import { Artwork } from './LogFilm'
+import { getEntry, prettyDate, updateScore, type Entry } from './viewing'
 
 type Props = {
   handle: string
@@ -13,12 +14,12 @@ type Props = {
 export default function EditScore({handle, entry, close, saved}: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [base, setBase] = useState(entry)
-  const [raw, setRaw] = useState(entry.score?.toFixed(1) ?? '')
+  const rating = useRating(entry)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [conflict, setConflict] = useState(false)
   const [uncertain, setUncertain] = useState(false)
-  const score = readScore(raw)
+  const score = rating.score
 
   useLayoutEffect(() => {
     const node = dialog.current!
@@ -28,9 +29,9 @@ export default function EditScore({handle, entry, close, saved}: Props) {
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (busy || (base.score === score && !uncertain && !conflict)) return
+    if (busy || (rating.matches(base) && !uncertain && !conflict)) return
     if (Number.isNaN(score)) {
-      dialog.current?.querySelector<HTMLInputElement>('#score')?.focus()
+      dialog.current?.querySelector<HTMLInputElement>('input[aria-invalid=true]')?.focus()
       return
     }
     setBusy(true)
@@ -41,10 +42,10 @@ export default function EditScore({handle, entry, close, saved}: Props) {
         setBase(current)
         setConflict(false)
         setUncertain(false)
-        if (current.score === score) saved(current)
+        if (rating.matches(current)) saved(current)
         else setMessage('Your draft is still here. Review the latest score before saving.')
       } else {
-        saved(await updateScore(handle, base, score))
+        saved(await updateScore(handle, base, rating.payload))
       }
     } catch (error) {
       const status = error instanceof AccountError ? error.status : 0
@@ -79,13 +80,14 @@ export default function EditScore({handle, entry, close, saved}: Props) {
         <button type="button" className="dismiss" aria-label="Close editor" disabled={busy} onClick={close}>×</button>
       </div>
       <fieldset className="log-fields" disabled={busy}>
-        <Rating raw={raw} change={setRaw}/>
-        <p className="last-score">Last saved <strong style={{color:scoreInk(base.score)}}>{base.score === null ? 'Unrated' : base.score.toFixed(1) + ' / 10'}</strong></p>
+        <Rating rating={rating}/>
+        <p className="last-score">Last saved <strong style={{color:ratingInk(base.score,base.aspects)}}>{base.score === null ? 'Unrated' : base.score.toFixed(1) + ' / 10'}</strong></p>
+        {base.aspects && <SavedParts parts={base.aspects}/>}
         {message && <p role="alert">{message}</p>}
       </fieldset>
       <div className="log-bottom">
         <button type="button" disabled={busy} onClick={close}>Cancel</button>
-        <button type="submit" className="commit" disabled={busy || (base.score === score && !uncertain && !conflict)}>
+        <button type="submit" className="commit" disabled={busy || (rating.matches(base) && !uncertain && !conflict)}>
           {busy ? 'Checking…' : conflict ? 'Check latest score' : uncertain ? 'Retry save' : 'Save score'}
         </button>
       </div>

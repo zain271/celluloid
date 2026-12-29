@@ -40,7 +40,7 @@ A title search gives that viewer little direction. After the screening, a single
 | Audience | Need |
 | --- | --- |
 | Curious viewers | Find a film by atmosphere, pace and available time. See why a title fits, including less familiar choices. |
-| Film diarists | Log a film in seconds or evaluate seven aspects. Keep the date, score and notes for each viewing. |
+| Film diarists | Log a film in seconds or evaluate six aspects. Keep the date, score and notes for each viewing. |
 | Collectors and guests | Arrange favourites and collections on a personal page. Visitors can explore published selections without an account. |
 
 ### Objectives for the first release
@@ -85,13 +85,12 @@ Quick mode accepts a score from 0.0 to 10.0 in tenths. Breakdown mode applies fi
 
 | Aspect | Fixed weight |
 | --- | ---: |
-| Personal impact | 25% |
-| Story and writing | 20% |
-| Direction and pacing | 15% |
-| Cinematography and design | 15% |
-| Performances | 10% |
-| Sound and music | 10% |
-| Characters | 5% |
+| Personal Impact | 25% |
+| Screenplay & Story | 20% |
+| Direction & Pacing | 15% |
+| Cinematography | 15% |
+| Acting | 15% |
+| Sound & Music | 10% |
 
 The info button shows these fixed weights. Multiply each score by its weight, then divide the sum by the total weight of the scored aspects. Score at least one aspect.
 

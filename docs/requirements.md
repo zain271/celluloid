@@ -68,7 +68,7 @@ Each row defines a user-visible outcome and a way to decide whether it works. Us
 | FR-16 | Edit or delete | The owner can edit a viewing without changing its ID, cancel without writing, or delete after confirmation. A failed save keeps the draft visible and the previous record intact. Recompute affected history, scores and charts after successful changes. |
 | FR-17 | Preserve rewatches | A deliberate new log creates a distinct entry even on the same day. Order by viewing date, breaking ties by creation order. Use the newest scored entry in the applicable visibility set. An unrated rewatch does not erase a prior score. |
 | FR-18 | Rate quickly | Accept 0.0 through 10.0 in tenths, including whole numbers. Reject negative, out-of-range or over-precision input on both client and server. Clearing the score gives an unrated entry. Zero remains a real score. |
-| FR-19 | Rate by aspect | The information control exposes all seven [fixed weights](project-charter.md#rating-weights). Apply Quick input limits to each aspect. Members cannot edit weights. Require at least one scored aspect in Breakdown mode. Recalculate on the server and preserve the individual scores for editing. |
+| FR-19 | Rate by aspect | The information control exposes all six [fixed weights](project-charter.md#rating-weights). Apply Quick input limits to each aspect. Members cannot edit weights. Require at least one scored aspect to store a breakdown. Leaving them all blank saves an unrated viewing. Recalculate on the server and preserve the individual scores for editing. |
 | FR-20 | Switch modes and display scores | Save one active rating mode per scored entry. Warn before discarding entered aspects. Ignore inactive inputs in calculations. Show the number and the [score colours](project-charter.md#score-colours) in every theme. Only an exact 10 earns gold. |
 | FR-21 | Distinguish score sources | Label personal, TMDB and Celluloid scores separately. Show the TMDB vote count when provided. Missing values never appear as zero. Keep the community average hidden below the [eligibility threshold](#community-score). |
 
@@ -114,7 +114,7 @@ Use decimal arithmetic. Divide the sum of each entered score times its weight by
 | --- | --- |
 | Personal impact 9.0 and story 8.0 | (9 × 25 + 8 × 20) / 45 = 8.555… → **8.6** |
 | Personal impact 9.0 and story 0.0 | 225 / 45 = **5.0** |
-| All aspects 10 except characters 9.9 | 9.995 → **10.0**, ordinary high-score colour |
+| All aspects 10 except Sound & Music 9.9 | 9.99 → **10.0**, ordinary high-score colour |
 | Quick 10 or every scored aspect 10 | **10.0**, gold |
 | No aspects | Cannot save a breakdown. The member may choose to log without a rating. |
 

@@ -15,7 +15,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 class Diary {
     record Film(int tmdbId, String title, Integer releaseYear, String posterUrl) {}
     record Viewing(String id, Film film, LocalDate watchedOn, BigDecimal score, String note, String mood,
-                   String format, String cut, String visibility, Instant createdAt) {}
+                   String format, String cut, String visibility, Instant createdAt,
+                   java.util.Map<String,BigDecimal> aspects, String breakdownKey) {}
     record Page(List<Viewing> items, int page, boolean hasMore) {}
     record Saved(Viewing entry, boolean created) {}
     record Receipt(String fingerprint, Long viewingId) {}
@@ -35,7 +36,9 @@ class Diary {
 
     private static final String READ = """
             SELECT v.id, f.tmdb_id, f.title, f.release_year, f.poster_url, v.watched_on, r.score_tenths,
-                   v.note, v.mood, v.format, v.cut, v.created_at
+                   v.note, v.mood, v.format, v.cut, v.created_at,
+                   (SELECT jsonb_object_agg(a.aspect, a.tenths) FROM rating_aspects a
+                    WHERE a.viewing_id = r.viewing_id) AS aspects
             FROM viewings v JOIN films f ON f.id = v.film_id
             LEFT JOIN ratings r ON r.viewing_id = v.id
             WHERE v.owner_id = ?
@@ -44,9 +47,11 @@ class Diary {
         var film = new Film(rs.getInt("tmdb_id"), rs.getString("title"),
                 rs.getObject("release_year", Integer.class), rs.getString("poster_url"));
         var tenths = rs.getBigDecimal("score_tenths");
+        var parts = Breakdown.stored(rs.getString("aspects"));
         return new Viewing(rs.getString("id"), film, rs.getObject("watched_on", LocalDate.class),
                 tenths == null ? null : tenths.movePointLeft(1), rs.getString("note"), rs.getString("mood"),
-                rs.getString("format"), rs.getString("cut"), "PRIVATE", rs.getTimestamp("created_at").toInstant());
+                rs.getString("format"), rs.getString("cut"), "PRIVATE", rs.getTimestamp("created_at").toInstant(),
+                parts == null ? null : parts.scores(), parts == null ? null : parts.key());
     };
 
     long owner(String handle) {
@@ -65,6 +70,12 @@ class Diary {
         return db.query(READ + " AND v.id = ?", ROW, owner, id).stream().findFirst().orElseThrow(Missing::new);
     }
 
+    private void saveAspects(long id, Breakdown breakdown) {
+        if (breakdown == null) return;
+        breakdown.values().forEach((key,value) -> db.update(
+                "INSERT INTO rating_aspects (viewing_id, aspect, tenths) VALUES (?, ?, ?)", id, key, value));
+    }
+
     static final class ScoreChanged extends RuntimeException {}
 
     Viewing edit(long owner, long id, NewViewing.Changes changes, String expectedScore) {
@@ -74,12 +85,15 @@ class Diary {
                     (rs, i) -> rs.getLong(1), owner, id).isEmpty()) throw new Missing();
             var current = one(owner, id);
             var supplied = changes.supplied();
-            if (supplied.contains("score")) {
+            if (supplied.contains("score") || supplied.contains("aspects")) {
                 Integer before = current.score() == null ? null : current.score().movePointRight(1).intValueExact();
                 String previous = before == null ? "unrated" : before.toString();
+                if (current.breakdownKey() != null) previous = current.breakdownKey();
+                String nextKey = changes.breakdown() == null ? null : changes.breakdown().key();
                 // An exact retry after a lost response is already successful.
-                if (!java.util.Objects.equals(before, changes.tenths())) {
-                    if (expectedScore != null && !previous.equals(expectedScore)) throw new ScoreChanged();
+                if (!java.util.Objects.equals(before, changes.tenths())
+                        || !java.util.Objects.equals(current.breakdownKey(), nextKey)) {
+                    if ((expectedScore != null || current.breakdownKey() != null) && !previous.equals(expectedScore)) throw new ScoreChanged();
                     if (changes.tenths() == null) {
                         db.update("DELETE FROM ratings WHERE viewing_id = ?", id);
                     } else {
@@ -87,10 +101,12 @@ class Diary {
                                 INSERT INTO ratings (viewing_id, score_tenths) VALUES (?, ?)
                                 ON CONFLICT (viewing_id) DO UPDATE SET score_tenths = EXCLUDED.score_tenths
                                 """, id, changes.tenths());
+                        db.update("DELETE FROM rating_aspects WHERE viewing_id = ?", id);
+                        saveAspects(id, changes.breakdown());
                     }
                 }
             }
-            if (!supplied.equals(java.util.Set.of("score"))) {
+            if (!java.util.Set.of("score","aspects").containsAll(supplied)) {
                 db.update("""
                         UPDATE viewings SET watched_on = ?, note = ?, mood = ?, format = ?, cut = ?
                         WHERE owner_id = ? AND id = ?
@@ -147,6 +163,7 @@ class Diary {
                     """, Long.class, owner, key, filmId, draft.date(), draft.note(), draft.mood(), draft.format(), draft.cut());
             if (draft.tenths() != null) {
                 db.update("INSERT INTO ratings (viewing_id, score_tenths) VALUES (?, ?)", id, draft.tenths());
+                saveAspects(id, draft.breakdown());
             }
             return new Saved(one(owner, id), true);
         });

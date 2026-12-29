@@ -66,7 +66,7 @@ test('custom log survives a lost response and reload, including a fresh layout c
   await dialog.getByLabel('Watched on').fill('2026-12-25')
   await number.fill('9.3')
   await button('Customize fields').click()
-  await button('✓ Quick score').click()
+  await button('✓ Rating').click()
   await expect(number).toHaveCount(0)
   await button('Done').click()
   await button('Save to diary').click()

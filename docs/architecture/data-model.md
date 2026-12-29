@@ -2,7 +2,7 @@
 
 [Architecture](README.md) · [Identity decision](decisions/0003-film-identity.md) · [SQL example](diary-example.sql)
 
-**Scope** · First private diary journey. Flyway V1 and V2 implement films and accounts. V3 adds the private diary tables and an optional poster URL on films. V4 adds the runtime grants for owner-scoped corrections and deletion. The service locks the viewing before writing a score, including when there is no rating row to lock. A film is a catalogue record, a viewing is a personal event and a rating is an optional opinion about that event.
+**Scope** · First private diary journey. Flyway V1 and V2 implement films and accounts. V3 adds the private diary tables and an optional poster URL on films. V4 adds the runtime grants for owner-scoped corrections and deletion. V5 adds individual aspect scores. The service locks the viewing before writing a score, including when there is no rating row to lock. A film is a catalogue record, a viewing is a personal event and a rating is an optional opinion about that event.
 
 ## Entity relationships
 
@@ -13,6 +13,7 @@ erDiagram
     FILMS ||--o{ VIEWINGS : identifies
     SAVE_RECEIPTS ||--o| VIEWINGS : creates
     VIEWINGS ||--o| RATINGS : receives
+    RATINGS ||--o{ RATING_ASPECTS : includes
     ACCOUNTS {
         bigint id PK
         text handle UK
@@ -54,6 +55,12 @@ erDiagram
         bigint viewing_id PK,FK
         smallint score_tenths
     }
+    RATING_ASPECTS {
+        bigint viewing_id PK,FK
+        text aspect PK
+        smallint tenths
+        smallint weight_version
+    }
 ```
 
 Each viewing belongs to one account and one film. Each successful create has a receipt. A receipt survives the deletion of its viewing so a late network retry cannot recreate the deleted entry. The two receipt fields form one composite key.
@@ -70,6 +77,7 @@ Use generated bigint identity keys for accounts, films and viewings. Keep the ex
 | `viewings` | Require owner, film, request, viewing date and creation time. The owner references `accounts.id`. A unique `(owner_id, request_id)` also references the receipt pair. The service cannot attach B’s entry to A’s receipt. |
 | `viewings` privacy | `published` and `note_shared` default to false. A shared note requires publication and a nonblank note. Clear sharing when unpublishing or removing the note. Note, mood, format and cut are optional. |
 | `ratings` | `viewing_id` is both primary key and cascading foreign key. Store an integer `score_tenths` from 0 through 100. One row means scored. No row means unrated. |
+| `rating_aspects` | One row per supplied aspect. Scores range from 0 to 100 tenths. The key combines viewing ID and aspect. |
 
 **Date and order.** Use the member’s calendar date directly for `watched_on`. Never derive it by converting local midnight to UTC. Use a server timestamp for `created_at`. Break ties with the generated viewing ID. Editing a score leaves both ordering fields unchanged.
 
@@ -97,8 +105,8 @@ The diary lists 102 first. Watched shows film 11 once with two viewings. The new
 
 ### Create and retry
 
-1. Obtain the verified account from the session. Reject owner overrides. Validate the date and optional Quick score before converting the score to tenths. Treat missing and zero as different values.
-2. The client creates one request UUID per deliberate save. Fingerprint the canonical create fields, including selected provider ID, date, optional fields, privacy and score. Compare to the original create fingerprint, even after an edit.
+1. Obtain the verified account from the session. Reject owner overrides. Validate the date and optional rating before converting the score to tenths. Treat missing and zero as different values.
+2. The client creates one request UUID per deliberate save. Fingerprint the canonical create fields, including selected provider ID, date, optional fields, privacy, score and any breakdown in stable key order. Compare to the original create fingerprint, even after an edit.
 3. Check for an existing receipt. For new work, resolve any missing film details outside the database transaction. On failure, do not commit a receipt. Preserve the draft.
 4. Within one transaction, reserve the receipt using the unique pair. In PostgreSQL, use `INSERT ... ON CONFLICT DO NOTHING RETURNING`. If another request won the race, read the committed receipt in a subsequent statement at Read Committed isolation and follow the outcomes below.
 5. Insert or reuse the film by provider ID. Create the viewing and optional rating together. Commit before confirming success. A failed write rolls back all new rows from that attempt.
@@ -153,7 +161,9 @@ Validate these candidates with representative data and query plans before adding
 
 Quick scores use exact tenths. Validate decimal input before converting, so 8.99 fails rather than becoming 9.0. Zero is stored as 0.
 
-When B14 introduces breakdowns, extend ratings with the active mode, an exact-perfect flag and a weight revision. Store one row per entered aspect with a unique `(viewing_id, aspect)` pair. The server computes the display score from the [fixed weights](../project-charter.md#rating-weights). Store the derived score and its inputs atomically. The exact-perfect flag distinguishes 9.995 displayed as 10.0 from a genuine 10. Existing Quick rows are perfect exactly when `score_tenths = 100`.
+V5 adds `rating_aspects`. Each supplied aspect has one row per viewing, stored in tenths with weight revision 1. A rating with no aspect rows is Quick. A viewing with no rating is unrated. The server writes the inputs and rounded result in one transaction using the [fixed weights](../project-charter.md#rating-weights). Deleting a rating cascades to its aspects. Existing Quick scores need no backfill.
+
+The client checks every supplied value for an exact 10 before showing gold. A 9.99 average displays as 10.0 in green. An edit compares the original breakdown key, so two different sets of inputs with the same total are distinguishable.
 
 ## Verification
 
