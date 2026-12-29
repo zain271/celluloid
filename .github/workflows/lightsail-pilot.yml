@@ -1,0 +1,117 @@
+name: Celluloid Lightsail pilot
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: 'Preview is read-only. Create starts metered usage.'
+        type: choice
+        options: [preview, create]
+        default: preview
+        required: true
+      confirmation:
+        description: 'Only for create, type CREATE celluloid Ohio USD10'
+        type: string
+        required: false
+
+concurrency:
+  group: celluloid-pilot-ohio
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  verify:
+    name: Check Ohio and prepare pilot
+    if: github.repository == 'zain271/celluloid' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    env:
+      ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+      AWS_REGION: us-east-2
+      AWS_PAGER: ''
+      OPERATION: ${{ inputs.operation }}
+      CONFIRMATION: ${{ inputs.confirmation }}
+    steps:
+      - name: Check request
+        shell: bash
+        run: |
+          case "$OPERATION" in
+            preview) ;;
+            create)
+              if [[ "$CONFIRMATION" != 'CREATE celluloid Ohio USD10' || "$GITHUB_RUN_ATTEMPT" != 1 ]]; then
+                echo '::error::Create requires a new manual run and the exact confirmation.'
+                exit 1
+              fi ;;
+            *) exit 1 ;;
+          esac
+
+      - name: Check role configuration
+        shell: bash
+        run: |
+          if [[ ! "$ROLE_ARN" =~ ^arn:aws:iam::[0-9]{12}:role/CelluloidGitHubDeployRole$ ]]; then
+            echo "::error::Check the AWS_ROLE_ARN repository secret and role name."
+            exit 1
+          fi
+          echo "::add-mask::$(cut -d: -f5 <<< "$ROLE_ARN")"
+
+      - name: Request temporary credentials through GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          aws-region: us-east-2
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-session-name: celluloid-pilot-${{ github.run_id }}
+          role-duration-seconds: 900
+          mask-aws-account-id: true
+          retry-max-attempts: 3
+
+      - name: Verify identity and Ohio Micro pricing
+        shell: bash
+        run: |
+          set -euo pipefail
+          account=$(cut -d: -f5 <<< "$ROLE_ARN")
+          expected="arn:aws:sts::${account}:assumed-role/CelluloidGitHubDeployRole/celluloid-pilot-${GITHUB_RUN_ID}"
+          actual=$(aws sts get-caller-identity --query Arn --output text)
+          if [[ "$actual" != "$expected" ]]; then
+            echo "::error::Unexpected AWS identity."
+            exit 1
+          fi
+          echo 'PASS: temporary AWS role verified.'
+          aws lightsail get-container-service-powers --region us-east-2 --output json |
+            jq -e 'any(.powers[]; .powerId == "micro-1" and .isActive == true and
+              .price == 10 and .ramSizeInGb == 1 and .cpuCount == 0.25)' >/dev/null || {
+                echo "::error::Could not verify the expected Micro offer. Nothing created."
+                exit 1
+              }
+          {
+            echo '### Celluloid • Ohio'
+            echo 'Micro × 1 · 1 GB RAM · 0.25 vCPU · USD 10/month base before credits.'
+            echo 'Project=Celluloid · no deployment or public endpoint.'
+            if [[ "$OPERATION" == preview ]]; then
+              echo 'Preview passed. No resources created. Account eligibility and credits are unverified.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create one empty service only if absent
+        if: inputs.operation == 'create'
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=$(aws lightsail get-container-services --region us-east-2 \
+            --query 'length(containerServices)' --output text)
+          if [[ "$count" != 0 ]]; then
+            echo "::error::Ohio already has a container service. Inspect Lightsail before proceeding."
+            exit 1
+          fi
+          export AWS_MAX_ATTEMPTS=1
+          if ! aws lightsail create-container-service --region us-east-2 \
+            --service-name celluloid --power micro --scale 1 \
+            --tags key=Project,value=Celluloid \
+            --query 'containerService.{Name:containerServiceName,State:state,Power:power,Scale:scale}' \
+            --output table; then
+            echo "::error::Check Lightsail in Ohio before retrying. A timed-out request may have succeeded."
+            exit 1
+          fi
+          echo 'Creation requested. Check Lightsail for Ready. Usage accrues until deletion.' >> "$GITHUB_STEP_SUMMARY"

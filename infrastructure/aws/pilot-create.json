@@ -1,0 +1,35 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CheckForExistingServices",
+      "Effect": "Allow",
+      "Action": "lightsail:GetContainerServices",
+      "Resource": "*",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": "us-east-2"}}
+    },
+    {
+      "Sid": "CreateTaggedPilot",
+      "Effect": "Allow",
+      "Action": "lightsail:CreateContainerService",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": "us-east-2",
+          "aws:RequestTag/Project": "Celluloid"
+        },
+        "ForAllValues:StringEquals": {"aws:TagKeys": ["Project"]}
+      }
+    },
+    {
+      "Sid": "TagOhioContainersOnly",
+      "Effect": "Allow",
+      "Action": "lightsail:TagResource",
+      "Resource": "arn:aws:lightsail:us-east-2:*:ContainerService/*",
+      "Condition": {
+        "StringEquals": {"aws:RequestTag/Project": "Celluloid"},
+        "ForAllValues:StringEquals": {"aws:TagKeys": ["Project"]}
+      }
+    }
+  ]
+}
