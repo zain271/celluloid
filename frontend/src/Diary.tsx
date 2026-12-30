@@ -1,3 +1,4 @@
+import { scoped } from './scope'
 import { perfect } from './weights'
 import { ratingInk, SavedParts } from './Rating'
 import { useEffect, useState, type CSSProperties } from 'react'
@@ -11,14 +12,14 @@ function Viewing({entry, grid, edit}: {entry:Entry; grid:boolean; edit: () => vo
   const label = score === null ? 'Unrated' : score.toFixed(1)
   const extras = [mood, format, cut].filter(Boolean)
   return <article className="viewing">
-    <a href={'/films/' + film.tmdbId} aria-label={'Open ' + film.title + (film.releaseYear ? ' ' + film.releaseYear : '')}>
+    <a href={scoped('/films/' + film.tmdbId)} aria-label={'Open ' + film.title + (film.releaseYear ? ' ' + film.releaseYear : '')}>
       <Artwork film={film}/>
     </a>
     <div className="viewing-copy">
-      <a className="entry-link" href={'/diary?entry=' + entry.id} title="Open this viewing">
+      <a className="entry-link" href={scoped('/diary?entry=' + entry.id)} title="Open this viewing">
         <time dateTime={watchedOn}>{prettyDate(watchedOn)}</time>
       </a>
-      <h3><a href={'/films/' + film.tmdbId}>{film.title}</a> <small>{film.releaseYear}</small></h3>
+      <h3><a href={scoped('/films/' + film.tmdbId)}>{film.title}</a> <small>{film.releaseYear}</small></h3>
       {!grid && extras.length > 0 && <p className="tags">{extras.join('  ·  ')}</p>}
       {!grid && note && <p className="memory">{note}</p>}
       {entry.aspects && <SavedParts parts={entry.aspects}/>}
@@ -89,14 +90,14 @@ export default function Diary({handle, url}: {handle:string; url:string}) {
     </div>
     {editing && <EditScore handle={handle} entry={editing} close={() => setEditing(undefined)} saved={saved}/>}
     {notice && <p className="saved score-saved" role="status" onAnimationEnd={() => setNotice('')}>{notice}</p>}
-    {(entryId !== null || filmId) && <a className="back" href="/diary">← All entries</a>}
+    {(entryId !== null || filmId) && <a className="back" href={scoped('/diary')}>← All entries</a>}
     {error ? <div className="catalogue-message" role="alert"><p>{error}</p>
       <button onClick={() => {setError(''); setRetry(retry+1)}}>Try again</button></div> :
       !result ? <p role="status" className="loading">Loading your diary…</p> :
       items.length === 0 ? <div className="catalogue-message">
         <h2>{filmId || page > 1 ? 'No viewings here yet.' : 'What did you watch?'}</h2>
         <p>Open a film and choose Log film to keep a private entry.</p>
-        <a href={filmId ? '/films/'+filmId : '/films'}>{filmId ? 'Return to film' : 'Find a film'} →</a>
+        <a href={scoped(filmId ? '/films/'+filmId : '/films')}>{filmId ? 'Return to film' : 'Find a film'} →</a>
       </div> : Array.from(groups,([month, entries]) =>
         <section key={month} className="month">
           <h2>{month}</h2>
@@ -105,9 +106,9 @@ export default function Diary({handle, url}: {handle:string; url:string}) {
           </div>
         </section>)}
     {entryId === null && result && (page > 1 || result.hasMore) && <nav aria-label="Diary pages" className="pages">
-      {page > 1 && <a href={path(page-1)}>← Newer</a>}
+      {page > 1 && <a href={scoped(path(page-1))}>← Newer</a>}
       <span>Page {page}</span>
-      {result.hasMore && <a href={path(page+1)}>Older →</a>}
+      {result.hasMore && <a href={scoped(path(page+1))}>Older →</a>}
     </nav>}
   </section>
 }

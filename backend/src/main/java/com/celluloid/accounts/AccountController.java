@@ -29,9 +29,12 @@ import org.springframework.web.bind.annotation.*;
 class AccountController {
     private static final String PENDING = "pendingRegistration";
     private final Accounts accounts;
+    private final org.springframework.core.env.Environment environment;
     private final HttpSessionSecurityContextRepository sessions;
 
-    AccountController(Accounts accounts, HttpSessionSecurityContextRepository sessions) {
+    AccountController(Accounts accounts, HttpSessionSecurityContextRepository sessions,
+                      org.springframework.core.env.Environment environment) {
+        this.environment = environment;
         this.accounts = accounts;
         this.sessions = sessions;
     }
@@ -44,6 +47,16 @@ class AccountController {
                  @NotNull @Size(min = 1, max = 128) String password) {}
     record Member(String handle, boolean verified) {}
     record Choice(@NotNull @Pattern(regexp = "Dreamlike|Comforting|Unsettling|Melancholic|Skip") String mood) {}
+
+    record Access(boolean demo, String handle, long remainingMs) {}
+
+    @GetMapping("/access")
+    Access access(Principal member, HttpServletRequest request) {
+        if (!environment.matchesProfiles("demo")) return new Access(false, null, 0);
+        if (member == null) return new Access(true, null, 0);
+        long end = (Long) request.getSession().getAttribute(DemoSessions.END);
+        return new Access(true, member.getName(), Math.max(0, end - System.currentTimeMillis()));
+    }
 
     @GetMapping("/session/csrf")
     Map<String, String> token(CsrfToken token) {

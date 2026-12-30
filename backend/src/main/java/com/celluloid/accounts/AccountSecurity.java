@@ -34,7 +34,13 @@ class AccountSecurity {
                 .logout(logout -> logout.disable())
                 .csrf(csrf -> csrf.csrfTokenRepository(new HttpSessionCsrfTokenRepository()))
                 .authorizeHttpRequests(auth -> {
-                    if (environment.matchesProfiles("pilot")) {
+                    if (environment.matchesProfiles("demo")) {
+                        auth.requestMatchers(HttpMethod.POST, "/api/v1/demo").permitAll()
+                            .requestMatchers(HttpMethod.DELETE, "/api/v1/demo").authenticated()
+                            .requestMatchers("/api/v1/session", "/api/v1/preferences").denyAll()
+                            .requestMatchers("/api/v1/films", "/api/v1/films/**").authenticated();
+                    }
+                    if (environment.matchesProfiles("pilot", "demo")) {
                         auth.requestMatchers("/api/v1/registration", "/api/v1/registration/**").denyAll();
                     }
                     auth
@@ -42,7 +48,7 @@ class AccountSecurity {
                         // Only the SPA shell is public. Diary API calls still require a session.
                         .requestMatchers(HttpMethod.GET, "/", "/films", "/films/*", "/diary", "/credits", "/index.html", "/assets/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/films", "/api/v1/films/*").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/actuator/health/**", "/api/v1/session/csrf").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/health/**", "/api/v1/session/csrf", "/api/v1/access").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/session", "/api/v1/registration",
                                 "/api/v1/registration/code").permitAll()
                         .requestMatchers("/api/v1/session", "/api/v1/preferences").authenticated()

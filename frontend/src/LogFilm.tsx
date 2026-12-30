@@ -1,3 +1,4 @@
+import { scoped } from './scope'
 import { Rating, useRating } from './Rating'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AccountError } from './accountApi'
@@ -152,6 +153,6 @@ export function LogAction({film, handle}: {film: Details; handle: string}) {
     <button className="gold" onClick={() => setOpen(true)}>＋ Log film</button>
     {open && <LogFilm film={film} handle={handle} close={() => setOpen(false)}
       success={entry => { setSaved(entry); setOpen(false) }}/>}
-    {saved && <p className="saved" role="status">Saved privately · {prettyDate(saved.watchedOn)} · <a href="/diary">Open diary →</a></p>}
+    {saved && <p className="saved" role="status">Saved privately · {prettyDate(saved.watchedOn)} · <a href={scoped('/diary')}>Open diary →</a></p>}
   </>
 }

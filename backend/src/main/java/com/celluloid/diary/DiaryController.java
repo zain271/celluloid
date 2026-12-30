@@ -99,6 +99,9 @@ class DiaryController {
         if (e instanceof FilmLookup.NotFound) return error(404, "FILM_NOT_FOUND", "Film not found.");
         if (e instanceof Diary.Conflict) return error(409, "SAVE_KEY_CONFLICT", "This save key was used for different input.");
         if (e instanceof Diary.Removed) return error(410, "VIEWING_REMOVED", "The original viewing has been deleted.");
+        if (e instanceof DataAccessException data && data.getMostSpecificCause() instanceof java.sql.SQLException sql
+                && "P4020".equals(sql.getSQLState()))
+            return error(429, "DEMO_LIMIT", "This demo allows 20 logs. End the demo to start a fresh diary.");
         return error(503, "SAVE_UNAVAILABLE", "Diary temporarily unavailable. Try again.");
     }
 

@@ -75,6 +75,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
 
+      - name: Check isolated demo sessions with disposable PostgreSQL
+        run: bash scripts/demo.sh check
+
       - name: Verify the production image with disposable PostgreSQL
         run: bash scripts/check-container.sh
 

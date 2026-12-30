@@ -1,3 +1,4 @@
+import { scoped } from './scope'
 export type Member = { handle: string; verified: true }
 export type Preferences = { completed: boolean; mood: string | null }
 
@@ -8,7 +9,7 @@ export class AccountError extends Error {
 }
 
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch('/api/v1/' + path, {
+  const response = await fetch(scoped('/api/v1/' + path), {
     cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(20000), ...options,
   })
   if (!response.ok) {

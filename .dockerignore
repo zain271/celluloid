@@ -13,3 +13,5 @@
 **/.env*
 **/*.pem
 **/*.key
+!backend/src/main/resources/application-demo.properties
+!backend/src/main/resources/db/demo/**
