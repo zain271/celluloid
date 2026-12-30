@@ -121,7 +121,7 @@ test('demo and member sessions coexist without sharing entries or sign-out', asy
   await expect(page).toHaveURL(/\/demo\/diary$/)
   await page.getByRole('button',{name:'End demo',exact:true}).click()
   await page.getByText('Erase & end demo').click()
-  await expect(page.locator('summary')).toContainText('@film_')
+  await expect(page.getByLabel(/^Account for @film_/)).toContainText('@film_')
   expect((await request.get('/api/v1/session')).status()).toBe(200)
   expect((await request.get(api+'viewings')).status()).toBe(401)
 })

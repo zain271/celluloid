@@ -5,16 +5,14 @@ import { account, AccountError, type Member } from './accountApi'
 import Catalogue from './Catalogue'
 import StatusPage from './StatusPage'
 
-type Page = 'start' | 'login' | 'join' | 'confirm' | 'mood' | 'home'
-const moods = ['Dreamlike', 'Comforting', 'Unsettling', 'Melancholic']
+type Page = 'start' | 'login' | 'join' | 'confirm' | 'home'
 
 function Still() {
   return (
-    <aside className="still" aria-label="Last Light, an illustrated coastal sunset">
+    <aside className="still" aria-label="Illustration of a lighthouse at sunset">
       <div className="signature">
         Celluloid
       </div>
-      <div className="credit"><span>01</span> Last Light <i /> 35 mm</div>
     </aside>
   )
 }
@@ -43,7 +41,6 @@ function Entry() {
   const [page, setPage] = useState<Page>('start')
   const [member, setMember] = useState<Member | null>(null)
   const [email, setEmail] = useState('')
-  const [mood, setMood] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [note, setNote] = useState('')
@@ -57,12 +54,10 @@ function Entry() {
     setPage(next)
   }
 
-  async function enter(user: Member) {
-    const preferences = await account.preferences()
+  function enter(user: Member) {
     setMember(user)
     setEmail('')
-    setMood(preferences.mood)
-    go(preferences.completed ? 'home' : 'mood')
+    go('home')
   }
 
   useEffect(() => {
@@ -93,7 +88,6 @@ function Entry() {
     } catch (reason) {
       if (reason instanceof AccountError && reason.status === 401 && member) {
         setMember(null)
-        setMood(null)
         go('login', 'Session expired. Please sign in again.')
       } else {
         setError(reason instanceof AccountError ? reason.message : 'Connection interrupted. Please try again.')
@@ -115,7 +109,7 @@ function Entry() {
         await account.register(value('code'), value('handle'), value('password'))
         go('login', 'Account created. Sign in to get started.')
       } else {
-        await enter(await account.login(email.trim(), value('password')))
+        enter(await account.login(email.trim(), value('password')))
       }
     })
   }
@@ -125,21 +119,12 @@ function Entry() {
       await account.logout()
       history.replaceState(null, '', '/')
       setMember(null)
-      setMood(null)
       go('login', 'You’ve signed out.')
     })
   }
 
-  function choose(choice: string) {
-    void run(async () => {
-      await account.save(choice)
-      setMood(choice === 'Skip' ? null : choice)
-      go('home')
-    })
-  }
-
-  if (page === 'home') return <Catalogue handle={member?.handle} mood={mood} busy={busy} error={error}
-    signIn={() => go('login')} signOut={signOut} editMood={() => go('mood')}/>
+  if (page === 'home') return <Catalogue handle={member?.handle} busy={busy} error={error}
+    signIn={() => go('login')} signOut={signOut}/>
 
   const login = page === 'login'
   const creating = page === 'confirm'
@@ -154,17 +139,15 @@ function Entry() {
               </button>}
         </nav>
         <div className="sheet" key={page}>
-          <p className="eyebrow">{page === 'mood' ? 'Your taste' : 'A personal film diary'}</p>
-          <h1 ref={heading} tabIndex={-1}>{({
-            start: 'Celluloid', login: 'Welcome back.', join: 'Join Celluloid.',
-            confirm: 'Check your inbox.', mood: 'Pick a mood.',
-          })[page]}</h1>
+          <h1 ref={heading} tabIndex={-1}>{login
+            ? <>The films that <em>stay with you.</em></>
+            : creating ? 'Check your inbox.' : page === 'join' ? 'Join Celluloid.' : 'Celluloid'}</h1>
           {note && <p className="notice" role="status">{note}</p>}
           {error && <p role="alert">{error}</p>}
           {(login || page === 'join' || creating) && <>
-            <p className="lede">{login ? 'Sign in to your film diary.' : creating
+            {!login && <p className="lede">{creating
               ? 'Follow the instructions sent to ' + email + '. Codes expire in 10 minutes.'
-              : 'We’ll send a code to verify your email before you choose a handle and password.'}</p>
+              : 'We’ll send a code to verify your email before you choose a handle and password.'}</p>}
             <form onSubmit={submit}>
               <fieldset disabled={busy}>
                 {creating ? <>
@@ -197,12 +180,6 @@ function Entry() {
                 {login ? 'Create account' : 'Sign in'}
               </button>
             </p>
-          </>}
-          {page === 'mood' && <>
-            <p className="lede">What feeling do you look for in a film? Save a starting point for your diary.</p>
-            <div className="choices">{moods.map(item =>
-              <button key={item} aria-pressed={mood === item} disabled={busy} onClick={() => choose(item)}>{item}</button>)}</div>
-            <button disabled={busy} onClick={() => member && choose('Skip')}>Skip for now</button>
           </>}
         </div>
       </section>

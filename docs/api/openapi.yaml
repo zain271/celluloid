@@ -445,6 +445,7 @@ paths:
                       title: Last Light
                       releaseYear: 2024
                       posterUrl: null
+                    viewingNumber: 1
                     watchedOn: '2026-12-24'
                     score: 8.9
                     note: null
@@ -1185,6 +1186,7 @@ components:
       required:
         - id
         - film
+        - viewingNumber
         - watchedOn
         - score
         - note
@@ -1198,6 +1200,10 @@ components:
           $ref: '#/components/schemas/ViewingId'
         film:
           $ref: '#/components/schemas/FilmSummary'
+        viewingNumber:
+          type: integer
+          minimum: 1
+          description: Chronological position for this owner and film across all dates.
         watchedOn:
           $ref: '#/components/schemas/Date'
         aspects:
@@ -1303,6 +1309,7 @@ components:
           title: Last Light
           releaseYear: 2024
           posterUrl: null
+        viewingNumber: 1
         watchedOn: '2026-12-24'
         score: 8.9
         note: null
@@ -1320,6 +1327,7 @@ components:
           title: Last Light
           releaseYear: 2024
           posterUrl: null
+        viewingNumber: 1
         watchedOn: '2026-12-24'
         score: 9.1
         note: null

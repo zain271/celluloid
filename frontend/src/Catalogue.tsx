@@ -7,12 +7,10 @@ import { CatalogueError, lookup, readRoute, runtime, searchPath, type Details, t
 type Props = {
   demoMinutes?: number
   handle?: string
-  mood: string | null
   error: string
   busy: boolean
   signIn: () => void
   signOut: () => void
-  editMood: () => void
 }
 
 const symbols = {
@@ -128,8 +126,11 @@ function Release({film, context, onLogin, handle}: {handle?: string; film: Detai
 }
 
 function Credits() {
-  return <section className="catalogue-message">
-    <h1>Credits</h1>
+  return <section className="catalogue-message about">
+    <p className="eyebrow">About &amp; credits</p>
+    <h1>Celluloid</h1>
+    <p>A personal film diary for first watches, old favourites and the details you want to remember.</p>
+    <h2>Film data &amp; artwork</h2>
     <a href="https://www.themoviedb.org/" target="_blank" rel="noreferrer">
       <img width="113" alt="TMDB" src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg"/>
     </a>
@@ -198,7 +199,7 @@ export default function Catalogue(props: Props) {
     return () => {window.removeEventListener('popstate', pop); document.removeEventListener('click', outside)}
   }, [])
   useEffect(() => {
-    document.title = (diary ? 'Diary' : route.credits ? 'Credits' : route.query || 'Films') + ' · Celluloid'
+    document.title = (diary ? 'Diary' : route.credits ? 'Credits' : route.query || 'Explore') + ' · Celluloid'
   }, [diary, url, route.credits, route.query])
   function navigate(path: string) {
     if (menu.current) menu.current.open = false
@@ -218,7 +219,7 @@ export default function Catalogue(props: Props) {
     <header className="mast">
       <a className="wordmark" href={scoped('/films')}>Celluloid</a>
       <nav aria-label="Main">
-        <a className="browse" href={scoped('/films')} aria-current={landing ? 'page' : undefined}>Films</a>
+        <a className="browse" href={scoped('/films')} aria-current={landing ? 'page' : undefined}>Explore</a>
         {props.handle && <a className="browse" href={scoped('/diary')} aria-current={diary ? 'page' : undefined}>Diary</a>}
         {props.demoMinutes !== undefined ? null : props.handle ? <details ref={menu} onKeyDown={e => {
           if (e.key === 'Escape' && menu.current) {menu.current.open = false; menu.current.querySelector('summary')?.focus()}
@@ -227,9 +228,8 @@ export default function Catalogue(props: Props) {
             <span className="member">@{props.handle}</span><Icon name="down"/></summary>
           <div className="profile">
             <strong>@{props.handle}</strong>
-            {props.mood && <p>Favourite mood · {props.mood}</p>}
-            <button onClick={props.editMood} disabled={props.busy}>{props.mood ? 'Change mood' : 'Choose a mood'}</button>
-            <button onClick={props.signOut} disabled={props.busy}>Sign out</button>
+            <a href={scoped('/credits')}>About &amp; credits <Icon name="arrow"/></a>
+            <button className="signout" onClick={props.signOut} disabled={props.busy}>Sign out</button>
           </div>
         </details> : <button className="signin" onClick={props.signIn}>Sign in <Icon name="arrow"/></button>}
       </nav>
