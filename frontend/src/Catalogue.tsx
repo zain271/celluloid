@@ -1,9 +1,11 @@
+import { scoped } from './scope'
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import Diary from './Diary'
 import { LogAction } from './LogFilm'
 import { CatalogueError, lookup, readRoute, runtime, searchPath, type Details, type Film, type FilmPage } from './films'
 
 type Props = {
+  demoMinutes?: number
   handle?: string
   mood: string | null
   error: string
@@ -67,7 +69,7 @@ function Shelf({films, title, context, row = false}: {
       </div>}
     </div>
     <div className={'covers' + (row ? ' rail' : '')} ref={rail}>
-      {films.map(film => <a key={film.tmdbId} className="film" href={'/films/' + film.tmdbId + context}>
+      {films.map(film => <a key={film.tmdbId} className="film" href={scoped('/films/' + film.tmdbId + context)}>
         <Poster film={film}/>
         <span className="film-title">{film.title}</span>
         <span className="film-year">{film.releaseYear ?? 'Year unknown'}</span>
@@ -85,7 +87,7 @@ function Search({initial, navigate}: {initial: string; navigate: (url: string) =
     if (!query.trim()) {
       setInvalid(true)
       input.current?.focus()
-    } else navigate(searchPath(query))
+    } else navigate(scoped(searchPath(query)))
   }
   return <form role="search" onSubmit={submit} className="film-search">
     <div>
@@ -115,7 +117,7 @@ function Release({film, context, onLogin, handle}: {handle?: string; film: Detai
         {actors.length > 0 && <p className="cast"><strong>Cast</strong> {actors.map(c => c.name).join(', ')}</p>}
         <div className="film-actions">
           {handle && <LogAction handle={handle} film={film}/>}
-          {handle && <a href={'/diary?film=' + film.tmdbId}>My viewings</a>}
+          {handle && <a href={scoped('/diary?film=' + film.tmdbId)}>My viewings</a>}
           {onLogin && <button className="gold" onClick={onLogin}>Sign in to Celluloid <Icon name="arrow"/></button>}
           <a href={'https://www.themoviedb.org/movie/' + film.tmdbId} target="_blank" rel="noreferrer">View on TMDB ↗</a>
         </div>
@@ -132,7 +134,7 @@ function Credits() {
       <img width="113" alt="TMDB" src="https://www.themoviedb.org/assets/2/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg"/>
     </a>
     <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
-    <a href="/films">Browse films</a>
+    <a href={scoped('/films')}>Browse films</a>
   </section>
 }
 
@@ -158,7 +160,7 @@ function Results({url, login, handle}: {handle?: string; url: string; login?: ()
     return <div role="alert" className="catalogue-message">
       <h2>{unavailable ? 'The catalogue is unavailable.' : failure === 404 ? 'Film not found.' : 'Check your search.'}</h2>
       {unavailable ? <button onClick={() => {setFailure(0); setAttempt(attempt + 1)}}>Try again</button>
-        : <a href="/films">Browse films</a>}
+        : <a href={scoped('/films')}>Browse films</a>}
     </div>
   }
   if (!data) return <div className="loading" role="status">Loading {route.id ? 'film' : 'films'}…</div>
@@ -167,15 +169,15 @@ function Results({url, login, handle}: {handle?: string; url: string; login?: ()
   if (!data.items.length) return <section className="catalogue-message" role="status">
     <h2>{route.query ? 'No matches for “' + route.query + '”.' : 'No trending titles available.'}</h2>
     <p>Try a different title or check the spelling.</p>
-    {route.page > 1 && <a href={searchPath(route.query)}>First page</a>}
+    {route.page > 1 && <a href={scoped(searchPath(route.query))}>First page</a>}
   </section>
   return <>
     <Shelf films={data.items} title={route.query ? 'Results for “' + route.query + '”' : 'Trending this week'}
       context={context} row={!route.query}/>
     {route.query && (data.hasMore || route.page > 1) && <nav className="pages" aria-label="Result pages">
-      {route.page > 1 && <a href={searchPath(route.query, route.page - 1)}>← Previous</a>}
+      {route.page > 1 && <a href={scoped(searchPath(route.query, route.page - 1))}>← Previous</a>}
       <span>Page {data.page}</span>
-      {data.hasMore && <a href={searchPath(route.query, route.page + 1)}>Next →</a>}
+      {data.hasMore && <a href={scoped(searchPath(route.query, route.page + 1))}>Next →</a>}
     </nav>}
   </>
 }
@@ -183,7 +185,7 @@ function Results({url, login, handle}: {handle?: string; url: string; login?: ()
 export default function Catalogue(props: Props) {
   const [url, setUrl] = useState(location.href)
   const route = readRoute(new URL(url))
-  const diary = new URL(url).pathname === '/diary'
+  const diary = new URL(url).pathname === scoped('/diary')
   const main = useRef<HTMLElement>(null)
   const menu = useRef<HTMLDetailsElement>(null)
   useEffect(() => {
@@ -214,11 +216,11 @@ export default function Catalogue(props: Props) {
   const landing = !diary && !route.query && !route.id && !route.credits
   return <div className="catalogue" onClick={click}>
     <header className="mast">
-      <a className="wordmark" href="/films">Celluloid</a>
+      <a className="wordmark" href={scoped('/films')}>Celluloid</a>
       <nav aria-label="Main">
-        <a className="browse" href="/films" aria-current={landing ? 'page' : undefined}>Films</a>
-        {props.handle && <a className="browse" href="/diary" aria-current={diary ? 'page' : undefined}>Diary</a>}
-        {props.handle ? <details ref={menu} onKeyDown={e => {
+        <a className="browse" href={scoped('/films')} aria-current={landing ? 'page' : undefined}>Films</a>
+        {props.handle && <a className="browse" href={scoped('/diary')} aria-current={diary ? 'page' : undefined}>Diary</a>}
+        {props.demoMinutes !== undefined ? null : props.handle ? <details ref={menu} onKeyDown={e => {
           if (e.key === 'Escape' && menu.current) {menu.current.open = false; menu.current.querySelector('summary')?.focus()}
         }}>
           <summary aria-label={'Account for @' + props.handle}><span className="initial">{props.handle[0].toUpperCase()}</span>
@@ -232,12 +234,16 @@ export default function Catalogue(props: Props) {
         </details> : <button className="signin" onClick={props.signIn}>Sign in <Icon name="arrow"/></button>}
       </nav>
     </header>
+    {props.demoMinutes !== undefined && <aside className="demo-strip">
+      <span><strong>Demo<span className="optional-word"> diary</span></strong>{props.demoMinutes} min left</span>
+      <button disabled={props.busy} onClick={props.signOut}>End demo</button>
+    </aside>}
     {props.error && <p role="alert">{props.error}</p>}
     <main ref={main} tabIndex={-1}>
       {diary ? props.handle ? <Diary key={url} handle={props.handle} url={url}/> :
         <div className="catalogue-message"><h1>Private diary</h1><button onClick={props.signIn}>Sign in to view your diary</button></div>
         : route.credits ? <Credits/> : <>
-        {route.id ? <a className="back" href={searchPath(route.query,route.page)}>
+        {route.id ? <a className="back" href={scoped(searchPath(route.query,route.page))}>
           <Icon name="back"/>{route.query ? 'Back to results' : 'Back to films'}</a> :
           <div className={landing ? 'hero' : 'search-bar'}>
             {landing && <div className="hero-copy">
@@ -250,6 +256,6 @@ export default function Catalogue(props: Props) {
         <Results handle={props.handle} key={url} url={url} login={props.handle ? undefined : props.signIn}/>
       </>}
     </main>
-    <footer><span>Film data and images from TMDB</span><a href="/credits">Credits</a></footer>
+    <footer><span>Film data and images from TMDB</span><a href={scoped('/credits')}>Credits</a></footer>
   </div>
 }

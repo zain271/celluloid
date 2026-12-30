@@ -1,3 +1,4 @@
+import { scoped } from './scope'
 export type Film = {
   tmdbId: number
   title: string
@@ -24,9 +25,10 @@ export function searchPath(title = '', page = 1) {
 export function readRoute(url: URL) {
   const query = url.searchParams.get('q')?.trim() ?? ''
   const page = Number(url.searchParams.get('page'))
-  const id = url.pathname.match(/^\/films\/([0-9]+)$/)?.[1]
+  const path = url.pathname.replace(/^\/demo\//, '/')
+  const id = path.match(/^\/films\/([0-9]+)$/)?.[1]
   return {
-    credits: url.pathname === '/credits', id, query,
+    credits: path === '/credits', id, query,
     page: query && Number.isInteger(page) && page > 0 && page <= 500 ? page : 1,
   }
 }
@@ -45,7 +47,7 @@ export async function lookup(route: ReturnType<typeof readRoute>, signal: AbortS
   const { id, query, page } = route
   const params = new URLSearchParams({query, page: String(page)})
   const suffix = id ? '/' + id : query ? '?' + params : '/trending'
-  const response = await fetch('/api/v1/films' + suffix, {
+  const response = await fetch(scoped('/api/v1/films' + suffix), {
     signal: AbortSignal.any([signal, AbortSignal.timeout(4800)]),
     headers: { Accept: 'application/json' },
   })

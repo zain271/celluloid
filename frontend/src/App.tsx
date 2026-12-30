@@ -1,3 +1,5 @@
+import { inDemo } from './scope'
+import { Access, TryDemo } from './Demo'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { account, AccountError, type Member } from './accountApi'
 import Catalogue from './Catalogue'
@@ -67,7 +69,14 @@ function Entry() {
     let active = true
     account.current().then(user => { if (active) return enter(user) }).catch(reason => {
       if (!active) return
-      go(location.pathname === '/' ? 'login' : 'home')
+      let demoResult = null
+      try {
+        demoResult = sessionStorage.getItem('demo-result')
+        sessionStorage.removeItem('demo-result')
+      } catch { /* The notice is optional. */ }
+      go(location.pathname === '/' ? 'login' : 'home',
+        demoResult === 'ended' ? 'Your demo diary has been erased.' :
+        demoResult === 'expired' ? 'Your demo has expired. Start again with a fresh diary.' : '')
       if (reason.status !== 401) setError('Connection interrupted. Refresh to try again.')
     })
     return () => { active = false }
@@ -178,6 +187,7 @@ function Entry() {
                 </button>
               </fieldset>
             </form>
+            {login && <TryDemo disabled={busy}/> }
             {creating && <button className="resend" disabled={busy} onClick={() => void run(async () => {
               await account.send(email.trim())
               setNote('Email sent. Use the latest code.')
@@ -201,5 +211,5 @@ function Entry() {
 }
 
 export default function App() {
-  return location.pathname === '/status' ? <StatusPage/> : <Entry/>
+  return location.pathname === '/status' ? <StatusPage/> : inDemo ? <Access artwork={<Still/>}/> : <Entry/>
 }
