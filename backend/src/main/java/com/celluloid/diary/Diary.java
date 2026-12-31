@@ -109,7 +109,7 @@ class Diary {
                     } else {
                         db.update("""
                                 INSERT INTO ratings (viewing_id, score_tenths) VALUES (?, ?)
-                                ON CONFLICT (viewing_id) DO UPDATE SET score_tenths = EXCLUDED.score_tenths
+                                ON CONFLICT (viewing_id) DO UPDATE SET score_tenths = EXCLUDED.score_tenths, rated_at = clock_timestamp()
                                 """, id, changes.tenths());
                         db.update("DELETE FROM rating_aspects WHERE viewing_id = ?", id);
                         saveAspects(id, changes.breakdown());
@@ -163,10 +163,11 @@ class Diary {
                     """, owner, key, hash);
             if (inserted == 0) return replay(owner, key, hash);
             long filmId = local.orElseGet(() -> db.queryForObject("""
-                    INSERT INTO films (tmdb_id, title, release_year, poster_url, runtime_minutes)
-                    VALUES (?, ?, ?, ?, ?) ON CONFLICT (tmdb_id) DO UPDATE SET tmdb_id = EXCLUDED.tmdb_id
+                    INSERT INTO films (tmdb_id, title, release_year, poster_url, runtime_minutes, metadata, refreshed_at)
+                    VALUES (?, ?, ?, ?, ?, ?::jsonb, now()) ON CONFLICT (tmdb_id) DO UPDATE SET tmdb_id = EXCLUDED.tmdb_id
                     RETURNING id
-                    """, Long.class, film.tmdbId(), film.title(), film.year(), film.poster(), film.minutes()));
+                    """, Long.class, film.tmdbId(), film.title(), film.year(), film.poster(), film.minutes(), film.metadata()));
+            db.update("UPDATE library SET queued_at=NULL, priority=false WHERE owner_id=? AND film_id=?", owner, filmId);
             long id = db.queryForObject("""
                     INSERT INTO viewings (owner_id, request_id, film_id, watched_on, note, mood, format, cut)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id

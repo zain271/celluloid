@@ -41,7 +41,39 @@ final class Catalogue {
     record Credit(String name, String role) {}
     record Details(int tmdbId, String title, Integer releaseYear, String posterUrl, String backdropUrl,
                    Integer runtimeMinutes, String synopsis, List<String> genres,
-                   List<Credit> credits, List<Film> related) {}
+                   List<Credit> credits, List<Film> related, Metadata metadata) {}
+    record Metadata(String originalTitle, String releaseDate, String language, List<String> countries,
+                    List<String> genres, List<String> directors, List<String> actors, Double average, int votes) {}
+
+    String metadata(Details film) {
+        return mapper.writeValueAsString(film.metadata());
+    }
+
+    Details popular() {
+        var films = list(results(get("/movie/popular?language=en-US&page=1", deadline(), false)), 0, 1);
+        if (films.isEmpty()) throw new Unavailable();
+        return details(films.getFirst().tmdbId());
+    }
+
+    record Collection(List<Film> items, int page, boolean hasMore, String art) {}
+    Collection collection(String shelf, int page) {
+        String path = switch(shelf) {
+            case "trending" -> "/trending/movie/week?language=en-US";
+            default -> {
+                if (!shelf.matches("28|12|16|35|80|99|18|10751|14|36|27|10402|9648|10749|878|10770|53|10752|37"))
+                    throw new FilmController.Invalid("shelf", "Select a collection.");
+                yield "/discover/movie?include_adult=false&language=en-US&sort_by=popularity.desc&with_genres=" + shelf;
+            }
+        };
+        var data = get(path + "&page=" + page, deadline(), false);
+        var rows = results(data);
+        String art = null;
+        for (var item : rows) {
+            if (!adult(item)) art = image(item,"backdrop_path","w780");
+            if (art != null) break;
+        }
+        return new Collection(list(rows, 0, 20), page, page < Math.min(500,data.path("total_pages").intValue(1)), art);
+    }
     static final class Unavailable extends RuntimeException {}
     static final class Missing extends RuntimeException {}
 
@@ -99,18 +131,28 @@ final class Catalogue {
             String name = text(person, "name");
             if (name != null && "Director".equals(text(person, "job"))) credits.add(new Credit(name, "Director"));
         }
-        int actors = 0;
+        var actors = new ArrayList<String>();
         for (var person : people.path("cast")) {
             String name = text(person, "name");
             if (name == null) continue;
+            actors.add(name);
+            if (actors.size() > 6) continue;
             String role = text(person, "character");
             credits.add(new Credit(name, role == null ? "Cast" : role));
-            if (++actors == 6) break;
+        }
+        var countries = new ArrayList<String>();
+        for (var country : data.path("production_countries")) {
+            var name = text(country,"name");
+            if (name != null) countries.add(name);
         }
         int runtime = data.path("runtime").intValue(0);
+        int votes = data.path("vote_count").intValue(0);
+        var metadata = new Metadata(text(data,"original_title"), text(data,"release_date"), text(data,"original_language"),
+                countries, genres, credits.stream().filter(c -> c.role().equals("Director")).map(Credit::name).toList(),
+                actors, votes > 0 && data.path("vote_average").isNumber() ? data.path("vote_average").doubleValue() : null, votes);
         return new Details(id, film.title(), film.releaseYear(), film.posterUrl(),
                 image(data, "backdrop_path", "w1280"), runtime > 0 ? runtime : null,
-                text(data, "overview"), genres, credits, list(data.path("recommendations").path("results"), id, 6));
+                text(data, "overview"), genres, credits, list(data.path("recommendations").path("results"), id, 6), metadata);
     }
 
     private static JsonNode results(JsonNode page) {

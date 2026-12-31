@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Celluloid private diary API
-  version: 0.6.0
+  version: 0.7.0
   description: Private diary with Quick Score and weighted ratings. All film IDs and examples are
     synthetic. Account and catalogue operations run locally. The diary API supports private creation, reading, correction and deletion.
 servers:
@@ -15,6 +15,93 @@ security:
   - sessionCookie: []
 
 paths:
+  /films/featured:
+    get:
+      tags: [Films]
+      security: []
+      operationId: featuredMovie
+      summary: Top eligible movie from the first successful global popularity lookup per UTC day
+      responses:
+        '200':
+          description: Daily feature
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FilmDetails'}
+        '503': {description: Catalogue unavailable}
+  /films/collection:
+    get:
+      tags: [Films]
+      security: []
+      operationId: collection
+      parameters:
+        - name: shelf
+          in: query
+          required: true
+          schema: {type: string}
+          description: trending or a supported TMDB movie genre number
+        - name: page
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 500, default: 1}
+      responses:
+        '200':
+          description: Films in provider order
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/FilmSummary'}
+                  page: {type: integer}
+                  hasMore: {type: boolean}
+                  art: {type: [string, 'null']}
+        '400': {description: Invalid collection or page}
+        '503': {description: Catalogue unavailable}
+  /library:
+    get:
+      operationId: privateLibrary
+      parameters:
+        - $ref: '#/components/parameters/ExpectedHandle'
+      responses:
+        '200':
+          description: One record per release for this member, including watchlist-only titles
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/LibraryTitle'}
+        '401': {description: Sign in again}
+  /library/{id}/{action}:
+    put:
+      operationId: updateLibrary
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - {in: header, name: X-Expected-Handle, required: true, schema: {type: string}}
+        - {in: path, name: id, required: true, schema: {type: integer, minimum: 1}}
+        - in: path
+          name: action
+          required: true
+          schema: {type: string, enum: [queue, remove, watch, unwatch, rate, clear, pin, unpin, refresh]}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              description: Send an empty object except for rate, which takes either score or aspects.
+              properties:
+                score: {$ref: '#/components/schemas/Score'}
+                aspects: {$ref: '#/components/schemas/Aspects'}
+      responses:
+        '204': {description: Updated}
+        '400': {description: Invalid action or score}
+        '401': {description: Session changed}
+        '403': {description: Invalid CSRF}
+        '404': {description: Unknown movie}
+        '409': {description: Diary entries still exist}
+        '503': {description: Catalogue unavailable}
 
   /session/csrf:
     get:
@@ -1028,6 +1115,36 @@ components:
         hasMore:
           type: boolean
 
+    Metadata:
+      type: object
+      properties:
+        originalTitle: {type: [string, 'null']}
+        releaseDate: {type: [string, 'null']}
+        language: {type: [string, 'null']}
+        countries: {type: array, items: {type: string}}
+        actors: {type: array, items: {type: string}}
+        directors: {type: array, items: {type: string}}
+        genres: {type: array, items: {type: string}}
+        votes: {type: integer}
+        average: {type: [number, 'null']}
+    LibraryTitle:
+      type: object
+      properties:
+        tmdbId: {$ref: '#/components/schemas/TmdbId'}
+        title: {type: string}
+        releaseYear: {type: [integer, 'null']}
+        posterUrl: {type: [string, 'null']}
+        runtimeMinutes: {type: [integer, 'null']}
+        metadata: {anyOf: [{$ref: '#/components/schemas/Metadata'}, {type: 'null'}]}
+        stale: {type: boolean}
+        added: {type: [string, 'null'], format: date-time}
+        queued: {type: [string, 'null'], format: date-time}
+        priority: {type: boolean}
+        watchedOn: {type: [string, 'null'], format: date}
+        direct: {type: boolean}
+        score: {type: [number, 'null']}
+        breakdown: {anyOf: [{$ref: '#/components/schemas/Aspects'}, {type: 'null'}]}
+        aspects: {anyOf: [{$ref: '#/components/schemas/Aspects'}, {type: 'null'}]}
     FilmDetails:
       type: object
       additionalProperties: false
@@ -1041,7 +1158,9 @@ components:
         - genres
         - credits
         - related
+        - metadata
       properties:
+        metadata: {$ref: '#/components/schemas/Metadata'}
         tmdbId:
           $ref: '#/components/schemas/TmdbId'
         title:
