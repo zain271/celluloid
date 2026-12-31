@@ -6,7 +6,9 @@ export type Film = {
   posterUrl: string | null
 }
 export type FilmPage = { items: Film[]; page: number; hasMore: boolean }
+export type Metadata = {originalTitle:string|null; releaseDate:string|null; language:string|null; countries:string[]; genres:string[]; directors:string[]; actors:string[]; average:number|null; votes:number}
 export type Details = Film & {
+  metadata: Metadata
   backdropUrl: string | null
   runtimeMinutes: number | null
   genres: string[]

@@ -130,13 +130,13 @@ export default function LogFilm({film, handle, close, success}: Props) {
   </dialog>
 }
 
-export function LogAction({film, handle}: {film: Details; handle: string}) {
+export function LogAction({film, handle, refresh}: {film: Details; handle: string; refresh:()=>void}) {
   const [open,setOpen] = useState(false)
   const [saved,setSaved] = useState<Entry>()
   return <>
     <button className="gold" onClick={() => setOpen(true)}>＋ Log film</button>
     {open && <LogFilm film={film} handle={handle} close={() => setOpen(false)}
-      success={entry => { setSaved(entry); setOpen(false) }}/>}
+      success={entry => { setSaved(entry); setOpen(false); refresh() }}/>}
     {saved && <p className="saved" role="status">Saved privately · {prettyDate(saved.watchedOn)} · <a href={scoped('/diary')}>Open diary →</a></p>}
   </>
 }

@@ -46,12 +46,13 @@ class AccountSecurity {
                     auth
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                         // Only the SPA shell is public. Diary API calls still require a session.
-                        .requestMatchers(HttpMethod.GET, "/", "/films", "/films/*", "/diary", "/credits", "/index.html", "/assets/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/", "/films", "/films/*", "/diary", "/my-films", "/watchlist", "/credits", "/index.html", "/assets/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/films", "/api/v1/films/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health/**", "/api/v1/session/csrf", "/api/v1/access").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/session", "/api/v1/registration",
                                 "/api/v1/registration/code").permitAll()
                         .requestMatchers("/api/v1/session", "/api/v1/preferences").authenticated()
+                        .requestMatchers("/api/v1/library", "/api/v1/library/**").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/viewings", "/api/v1/viewings/*").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/v1/viewings").authenticated()
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/viewings/*").authenticated()
@@ -61,7 +62,7 @@ class AccountSecurity {
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint((req, res, e) -> unauthorized(res))
                         .accessDeniedHandler((req, res, e) -> {
-                            boolean personal = req.getRequestURI().equals("/api/v1/preferences")
+                            boolean personal = req.getRequestURI().startsWith("/api/v1/library") || req.getRequestURI().equals("/api/v1/preferences")
                                     || req.getMethod().equals("DELETE");
                             if ((personal && req.getSession(false) == null)
                                     || ((req.getRequestURI().equals("/api/v1/viewings")

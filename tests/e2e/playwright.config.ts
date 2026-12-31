@@ -20,7 +20,7 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: 'java -jar target/celluloid-api-*.jar',
+      command: 'docker compose exec -T db psql -U postgres -d postgres < ../tests/e2e/prepare.sql && exec java -jar target/celluloid-api-*.jar --spring.profiles.active=e2e',
       env: { CODESPACES: 'false', CELLULOID_CATALOGUE_TEST_PORT: '4197', TMDB_READ_TOKEN: '' }, // Browser checks use loopback HTTP, even in Codespaces.
       cwd: '../../backend',
       url: 'http://127.0.0.1:8080/actuator/health/readiness',

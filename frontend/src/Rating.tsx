@@ -42,7 +42,7 @@ function Quick({raw, change}: {raw: string; change: (raw: string) => void}) {
   </section>
 }
 
-export function useRating(initial?: Entry) {
+export function useRating(initial?: Pick<Entry,'score'|'aspects'>) {
   const [split, setSplit] = useState(!!initial?.aspects)
   const [quick, setQuick] = useState(initial?.aspects ? '' : initial?.score?.toFixed(1) ?? '')
   const [fields, setFields] = useState<Partial<Record<Aspect,string>>>(() =>
