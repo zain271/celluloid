@@ -1,8 +1,12 @@
+import {Collection, Actions, Personal, useLibrary} from './Collection'
+import {Explore, GroupView} from './Explore'
+import {Library, language} from './Library'
+import {Icon,Poster,Shelf} from './Shelf'
 import { scoped } from './scope'
 import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react'
 import Diary from './Diary'
 import { LogAction } from './LogFilm'
-import { CatalogueError, lookup, readRoute, runtime, searchPath, type Details, type Film, type FilmPage } from './films'
+import { CatalogueError, lookup, readRoute, runtime, searchPath, type Details, type FilmPage } from './films'
 
 type Props = {
   demoMinutes?: number
@@ -11,69 +15,6 @@ type Props = {
   busy: boolean
   signIn: () => void
   signOut: () => void
-}
-
-const symbols = {
-  search: 'M20.5 20.5 16 16 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0',
-  arrow: 'M4 12h16m-7-7 7 7-7 7',
-  back: 'M20 12H4m7 7-7-7 7-7',
-  next: 'm9 5 7 7-7 7',
-  previous: 'm15 5-7 7 7 7',
-  film: 'M3 4h18v16H3zM7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4M7 12h10',
-  down: 'm6 9 6 6 6-6',
-}
-function Icon({name}: {name: keyof typeof symbols}) {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-    strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={symbols[name]}/></svg>
-}
-
-function Poster({film}: {film: Film}) {
-  const [failed, setFailed] = useState(false)
-  return <span className="poster">
-    {film.posterUrl && !failed ?
-      <img loading="lazy" alt="" referrerPolicy="no-referrer" src={film.posterUrl} onError={() => setFailed(true)}/> :
-      <span className="no-art" role="img" aria-label="Poster unavailable"><Icon name="film"/>
-        <span aria-hidden="true">{film.title}</span>
-      </span>}
-  </span>
-}
-
-function Shelf({films, title, context, row = false}: {
-  films: Film[]; title: string; context: string; row?: boolean
-}) {
-  const rail = useRef<HTMLDivElement>(null)
-  const [edge, setEdge] = useState({start: true, end: false})
-  useEffect(() => {
-    const list = rail.current
-    if (!row || !list) return
-    function measure() {
-      if (list) setEdge({start: list.scrollLeft <= 1, end: list.scrollLeft + list.clientWidth >= list.scrollWidth - 1})
-    }
-    const watcher = new ResizeObserver(measure)
-    watcher.observe(list)
-    list.addEventListener('scroll', measure)
-    return () => { watcher.disconnect(); list.removeEventListener('scroll', measure) }
-  }, [row, films])
-  function scroll(direction: number) {
-    const node = rail.current
-    if (node) node.scrollBy({left: direction * node.clientWidth * .9})
-  }
-  return <section className="shelf" aria-label={title}>
-    <div className="section-title">
-      <h2>{title}</h2>
-      {row && !(edge.start && edge.end) && <div className="arrows">
-        <button aria-label="Previous films" disabled={edge.start} onClick={() => scroll(-1)}><Icon name="previous"/></button>
-        <button aria-label="Next films" disabled={edge.end} onClick={() => scroll(1)}><Icon name="next"/></button>
-      </div>}
-    </div>
-    <div className={'covers' + (row ? ' rail' : '')} ref={rail}>
-      {films.map(film => <a key={film.tmdbId} className="film" href={scoped('/films/' + film.tmdbId + context)}>
-        <Poster film={film}/>
-        <span className="film-title">{film.title}</span>
-        <span className="film-year">{film.releaseYear ?? 'Year unknown'}</span>
-      </a>)}
-    </div>
-  </section>
 }
 
 function Search({initial, navigate}: {initial: string; navigate: (url: string) => void}) {
@@ -99,6 +40,8 @@ function Search({initial, navigate}: {initial: string; navigate: (url: string) =
 }
 
 function Release({film, context, onLogin, handle}: {handle?: string; film: Details; context: string; onLogin?: () => void}) {
+  const lib=useLibrary()
+  const m=film.metadata
   const directors = film.credits.filter(c => c.role === 'Director').map(c => c.name)
   const actors = film.credits.filter(c => c.role !== 'Director')
   const meta = [film.releaseYear, runtime(film.runtimeMinutes), film.genres.join(', ')].filter(Boolean)
@@ -110,15 +53,20 @@ function Release({film, context, onLogin, handle}: {handle?: string; film: Detai
       <div className="film-copy">
         {directors.length > 0 && <p className="byline">Directed by {directors.join(' & ')}</p>}
         <h1>{film.title}</h1>
+        {m.originalTitle&&m.originalTitle!==film.title&&<p className="original">{m.originalTitle}</p>}
         {meta.length > 0 && <p className="metadata">{meta.join('  ·  ')}</p>}
+        <div className="provenance">
+          {m.average!=null&&<span><b>{m.average.toFixed(1)}</b> / 10 · TMDB · {m.votes.toLocaleString()} {m.votes===1?'vote':'votes'}</span>}
+          <span>{[language(m.language),m.countries.join(', ')].filter(Boolean).join(' · ')}</span>
+        </div>
         <p className="synopsis">{film.synopsis ?? 'No synopsis available.'}</p>
         {actors.length > 0 && <p className="cast"><strong>Cast</strong> {actors.map(c => c.name).join(', ')}</p>}
         <div className="film-actions">
-          {handle && <LogAction handle={handle} film={film}/>}
-          {handle && <a href={scoped('/diary?film=' + film.tmdbId)}>My viewings</a>}
+          {handle && <LogAction handle={handle} film={film} refresh={lib!.refresh}/>}
+          {handle&&<Actions film={film}/>}
           {onLogin && <button className="gold" onClick={onLogin}>Sign in to Celluloid <Icon name="arrow"/></button>}
-          <a href={'https://www.themoviedb.org/movie/' + film.tmdbId} target="_blank" rel="noreferrer">View on TMDB ↗</a>
         </div>
+        {lib&&<Personal key={lib.version} film={film}/>}
       </div>
     </article>
     {film.related.length > 0 && <Shelf title="More like this" films={film.related} context={context}/>}
@@ -165,7 +113,7 @@ function Results({url, login, handle}: {handle?: string; url: string; login?: ()
     </div>
   }
   if (!data) return <div className="loading" role="status">Loading {route.id ? 'film' : 'films'}…</div>
-  const context = new URL(searchPath(route.query, route.page), location.origin).search
+  const context = new URL(url).search
   if ('tmdbId' in data) return <Release handle={handle} film={data} context={context} onLogin={login}/>
   if (!data.items.length) return <section className="catalogue-message" role="status">
     <h2>{route.query ? 'No matches for “' + route.query + '”.' : 'No trending titles available.'}</h2>
@@ -186,6 +134,13 @@ function Results({url, login, handle}: {handle?: string; url: string; login?: ()
 export default function Catalogue(props: Props) {
   const [url, setUrl] = useState(location.href)
   const route = readRoute(new URL(url))
+  const current=new URL(url)
+  const queue=current.pathname===scoped('/watchlist')
+  const library=queue||current.pathname===scoped('/my-films')
+  const shelf=current.searchParams.get('shelf')
+  const page=Math.max(1,Math.min(500,Number(current.searchParams.get('page'))||1))
+  const back=shelf?'/films'+current.search:current.searchParams.get('from')==='list'?'/watchlist':
+    current.searchParams.get('from')==='library'?'/my-films':searchPath(route.query,route.page)
   const diary = new URL(url).pathname === scoped('/diary')
   const main = useRef<HTMLElement>(null)
   const menu = useRef<HTMLDetailsElement>(null)
@@ -199,11 +154,15 @@ export default function Catalogue(props: Props) {
     return () => {window.removeEventListener('popstate', pop); document.removeEventListener('click', outside)}
   }, [])
   useEffect(() => {
-    document.title = (diary ? 'Diary' : route.credits ? 'Credits' : route.query || 'Explore') + ' · Celluloid'
+    document.title = (library?(queue?'Watchlist':'My Films'):diary ? 'Diary' : route.credits ? 'Credits' : route.query || 'Explore') + ' · Celluloid'
   }, [diary, url, route.credits, route.query])
   function navigate(path: string) {
     if (menu.current) menu.current.open = false
-    if (path !== location.pathname + location.search) history.pushState(null, '', path)
+    if (path !== location.pathname + location.search) {
+      const state = library ? {returnTo:location.pathname,filters:history.state?.shelf} :
+        history.state?.returnTo===path ? {shelf:history.state.filters} : null
+      history.pushState(state, '', path)
+    }
     setUrl(location.href)
     window.scrollTo(0, 0)
     main.current?.focus({preventScroll:true})
@@ -214,13 +173,15 @@ export default function Catalogue(props: Props) {
     e.preventDefault()
     navigate(link.pathname + link.search)
   }
-  const landing = !diary && !route.query && !route.id && !route.credits
+  const landing = !library && !shelf && !diary && !route.query && !route.id && !route.credits
   return <div className="catalogue" onClick={click}>
     <header className="mast">
       <a className="wordmark" href={scoped('/films')}>Celluloid</a>
       <nav aria-label="Main">
-        <a className="browse" href={scoped('/films')} aria-current={landing ? 'page' : undefined}>Explore</a>
+        <a className="browse" href={scoped('/films')} aria-current={!diary&&!library&&!route.credits ? 'page' : undefined}>Explore</a>
+        {props.handle&&<a className="browse" href={scoped('/my-films')} aria-current={library&&!queue?'page':undefined}>My Films</a>}
         {props.handle && <a className="browse" href={scoped('/diary')} aria-current={diary ? 'page' : undefined}>Diary</a>}
+        {props.handle&&<a className="browse" href={scoped('/watchlist')} aria-current={queue?'page':undefined}>Watchlist</a>}
         {props.demoMinutes !== undefined ? null : props.handle ? <details ref={menu} onKeyDown={e => {
           if (e.key === 'Escape' && menu.current) {menu.current.open = false; menu.current.querySelector('summary')?.focus()}
         }}>
@@ -242,19 +203,17 @@ export default function Catalogue(props: Props) {
     <main ref={main} tabIndex={-1}>
       {diary ? props.handle ? <Diary key={url} handle={props.handle} url={url}/> :
         <div className="catalogue-message"><h1>Private diary</h1><button onClick={props.signIn}>Sign in to view your diary</button></div>
-        : route.credits ? <Credits/> : <>
-        {route.id ? <a className="back" href={scoped(searchPath(route.query,route.page))}>
-          <Icon name="back"/>{route.query ? 'Back to results' : 'Back to films'}</a> :
-          <div className={landing ? 'hero' : 'search-bar'}>
-            {landing && <div className="hero-copy">
-              <p className="eyebrow">The film catalogue</p>
-              <h1>Find your next <em>film.</em></h1>
-            </div>}
-            {!landing && <h1>Find a film</h1>}
-            <Search key={url} initial={route.query} navigate={navigate}/>
-          </div>}
-        <Results handle={props.handle} key={url} url={url} login={props.handle ? undefined : props.signIn}/>
-      </>}
+        : route.credits ? <Credits/> : <Collection key={url+'|'+props.handle} handle={props.handle} hydrate={library}>
+          {library ? props.handle?<Library queue={queue}/>:<div className="catalogue-message"><h1>Private collection</h1>
+            <button onClick={props.signIn}>Sign in to view your films</button></div>:<>
+            {route.id?<a className="back" href={scoped(back)}><Icon name="back"/>
+              {route.query?'Back to results':shelf?'Back to collection':back==='/watchlist'?'Watchlist':back==='/my-films'?'My Films':'Back to films'}</a>:
+            <div className="search-bar discovery"><h1>{landing||shelf?'Explore':'Find a film'}</h1>
+              <Search key={url} initial={route.query} navigate={navigate}/></div>}
+            {landing?<Explore/>:shelf&&!route.id?<GroupView s={shelf} page={page}/>:
+              <Results handle={props.handle} key={url} url={url} login={props.handle ? undefined : props.signIn}/>}
+          </>}
+        </Collection>}
     </main>
     <footer><span>Film data and images from TMDB</span><a href={scoped('/credits')}>Credits</a></footer>
   </div>
