@@ -2,7 +2,7 @@
 
 [Project](../README.md) · [Codespaces](codespaces.md) · [API contract](api/openapi.yaml) · [Tests](../tests/e2e/films.spec.ts)
 
-Guests and members can browse weekly trending films, search by title, distinguish releases by year and open a film by its TMDB ID. The release page displays available metadata and recommendations. Use the account menu to change mood or sign out. Members can [save a private viewing](private-viewing.md) directly from a release.
+Guests and members can browse weekly trending films, search by title, distinguish releases by year and open a film by its TMDB ID. The release page displays available metadata and recommendations. Use the account menu to open credits or sign out. Members can [save a private viewing](private-viewing.md) directly from a release.
 
 ## Connect TMDB
 
@@ -16,7 +16,7 @@ A missing or rejected token leaves authentication and the status screen availabl
 ## Check in the browser
 
 - Confirm that weekly titles and posters appear. Search for **Dune**, compare years and select a release. Compare the ID in the URL to the film link on TMDB. Try a related title, then **Back to results**.
-- From a release, choose **Sign in to Celluloid**. Sign in or finish registration and onboarding. Verify that the same release ID remains open. The guest view never receives private diary history.
+- From a release, choose **Sign in to Celluloid**. Sign in or finish registration. Verify that the same release ID remains open. The guest view never receives private diary history.
 - Submit spaces. No catalogue request should leave the form. Try a nonsense title for an empty result. The automated provider test covers failure and retry separately.
 - Check **Credits** and the logo in a browser with network access. Review the [attribution and usage guidance](https://developer.themoviedb.org/docs/faq) before publishing.
 - In browser network tools inspect only the request names and destinations. Movie data comes through the same-origin API, artwork from the TMDB image CDN and the logo from TMDB. Never share session headers, a HAR file or provider credentials.

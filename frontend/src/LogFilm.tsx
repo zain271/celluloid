@@ -1,3 +1,4 @@
+import { DateField, ViewingFields, detailsOf, labels, recentFormat } from './ViewingFields'
 import { scoped } from './scope'
 import { Rating, useRating } from './Rating'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
@@ -20,12 +21,6 @@ export function Artwork({film}: {film: Film}) {
     <span className="entry-art missing" role="img" aria-label="Poster unavailable">{film.title}</span>
 }
 
-const labels: Record<Prompt,string> = {mood:'Feeling', note:'Private note', format:'Format', cut:'Film cut'}
-const ideas = {
-  mood: ['Dreamlike','Melancholic','Comforting','Unsettling','Exhilarating','Bittersweet','Haunting','Hopeful'],
-  format: ['Cinema','IMAX','Streaming','Blu-ray','DVD','35 mm','70 mm'],
-  cut: ['Theatrical','Director’s cut','Extended','Final cut'],
-}
 type Props = {film: Details; handle: string; close: () => void; success: (entry: Entry) => void}
 export default function LogFilm({film, handle, close, success}: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -33,14 +28,15 @@ export default function LogFilm({film, handle, close, success}: Props) {
   const rating = useRating()
   const [showScore, setShowScore] = useState(() => preference(handle,'quick-score','yes') === 'yes')
   const [fields, setFields] = useState(() => prompts.filter(p =>
-    preference(handle, 'log-fields', 'mood,note').split(',').includes(p)))
-  const [details, setDetails] = useState({mood:'',note:'',format:'',cut:''})
+    preference(handle, 'log-fields', 'mood,note,format,cut').split(',').includes(p)))
+  const [details, setDetails] = useState(()=>detailsOf())
   const [custom, setCustom] = useState(false)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [uncertain, setUncertain] = useState(false)
   const [discard, setDiscard] = useState(false)
   const intent = useRef({body:'', key:''})
+  const recent = preference(handle,'recent-formats','').split('|').filter(Boolean)
   const score = showScore ? rating.score : null
   useEffect(() => {
     const node = dialog.current!
@@ -59,6 +55,7 @@ export default function LogFilm({film, handle, close, success}: Props) {
   }
   async function submit(e: FormEvent) {
     e.preventDefault()
+    if (fields.includes('format') && details.format.length>80) {setMessage('Shorten the format to 80 characters.');return}
     if (busy || discard || Number.isNaN(score) || !date) return
     const optional = (name: Prompt) => fields.includes(name) ? details[name].trim() || null : null
     const draft = {tmdbId: film.tmdbId, watchedOn: date, ...(showScore ? rating.payload : {score:null}), mood: optional('mood'), note: optional('note'),
@@ -69,6 +66,8 @@ export default function LogFilm({film, handle, close, success}: Props) {
     setMessage('')
     try {
       const saved = await saveEntry(handle, draft, intent.current.key)
+      const format = recentFormat(saved.format)
+      if (format) remember(handle,'recent-formats',[format,...recent.filter(x=>x!==format)].slice(0,3).join('|'))
       success(saved)
     } catch (error) {
       setBusy(false)
@@ -99,14 +98,7 @@ export default function LogFilm({film, handle, close, success}: Props) {
         <button type="button" onClick={close}>{uncertain ? 'Leave' : 'Discard'}</button>
       </div> : <>
         <fieldset className="log-fields" disabled={busy || uncertain}>
-          <div className="when">
-            <label htmlFor="watched">Watched on</label>
-            <div>{[0,-1].map(n => <button key={n} type="button" aria-pressed={date === day(n)}
-              onClick={() => setDate(day(n))}>{n === 0 ? 'Today' : 'Yesterday'}</button>)}
-              <input id="watched" type="date" min="0001-01-01" max="9999-12-31" required value={date}
-                onChange={e => setDate(e.target.value)}/>
-            </div>
-          </div>
+          <DateField value={date} change={setDate}/>
           {showScore && <Rating rating={rating}/>}
           {!showScore && rating.started && <p className="mode-note" role="note">
             Your rating is hidden. Show it in Customize fields to include it in this save.
@@ -125,15 +117,7 @@ export default function LogFilm({film, handle, close, success}: Props) {
             {prompts.map(p => <button type="button" key={p} aria-pressed={fields.includes(p)}
               onClick={() => toggle(p)}>{fields.includes(p) ? '✓ ' : '+ '}{labels[p]}</button>)}
           </div>}
-          {prompts.filter(p => fields.includes(p)).map(p => <div key={p} className="optional">
-            <label htmlFor={'log-'+p}>{p === 'mood' ? 'How did it leave you?' : labels[p]}</label>
-            {p === 'note' ? <textarea id="log-note" rows={2} maxLength={4000} value={details.note}
-                placeholder="A moment you want to remember…" onChange={e => setDetails({...details,note:e.target.value})}/> :
-              <><input id={'log-'+p} list={'ideas-'+p} maxLength={p === 'cut' ? 100 : 80} value={details[p]}
-                placeholder={p === 'mood' ? 'Pick a feeling or write your own' : ideas[p].slice(0,3).join(', ') + '…'}
-                onChange={e => setDetails({...details,[p]:e.target.value})}/>
-              <datalist id={'ideas-'+p}>{ideas[p].map(item => <option key={item} value={item}/>)}</datalist></>}
-          </div>)}
+          <ViewingFields fields={prompts.filter(p=>fields.includes(p))} value={details} change={setDetails} recent={recent}/>
         </fieldset>
         <div className="log-bottom">
           {message && <p role="alert">{message}</p>}

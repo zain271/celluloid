@@ -119,8 +119,8 @@ function Demo({initial:visit}:{initial:Visit}) {
   }
 
   return <>
-    <Catalogue handle={visit.handle!} busy={busy} error={error} mood={null} demoMinutes={minutes}
-      editMood={() => {}} signIn={() => location.reload()} signOut={() => dialog.current?.showModal()}/>
+    <Catalogue handle={visit.handle!} busy={busy} error={error} demoMinutes={minutes}
+      signIn={() => location.reload()} signOut={() => dialog.current?.showModal()}/>
     <dialog className="end-demo" ref={dialog} aria-labelledby="erase-title">
       <h2 id="erase-title">End this demo?</h2>
       <p>This will erase your entries, ratings and notes from this session across all open tabs.</p>

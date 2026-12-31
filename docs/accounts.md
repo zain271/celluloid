@@ -9,10 +9,10 @@ Start PostgreSQL and Mailpit with `docker compose up -d --wait db mailpit` from 
 1. Open port **5173** and choose **Create account**. Use a fresh test address such as `mira@example.test`. The test environment captures every message locally, including messages addressed to real accounts. Use synthetic credentials only.
 2. Open the Mailpit inbox on **8025** in a second tab. In Codespaces, use the Ports panel and keep both forwarded ports **Private**. On a local installation visit [Mailpit](http://127.0.0.1:8025). No inbox login is required. Anyone with access can read every code.
 3. Enter the latest eight-digit code in the original tab, choose a handle of 3–24 letters, digits or underscores and a disposable password of 12–128 characters. Handles and email addresses are stored in lowercase. Use a new code if it expires or the app restarts.
-4. Sign in. Skip the mood prompt and refresh. The catalogue should appear. Open the account menu. Choose a mood and sign out. Reload, sign in again and confirm the mood persists. Selecting **Skip for now** while editing clears the saved mood.
+4. Sign in to open Explore directly. Refresh, open the account menu and check About & credits. Sign out and sign back in.
 5. Try a different email address with a case variation of your handle. Expect a conflict. A new unique handle should work with the same code if attempts remain.
 
-Use the client’s `/status` page to check the database. Guests and members can [browse the catalogue](film-search.md). Sign in from a release to return to the same ID. The member menu holds mood settings and sign-out. Recovery and deletion follow in B12.
+Use the client’s `/status` page to check the database. Guests and members can [browse the catalogue](film-search.md). Sign in from a release to return to the same ID. The member menu holds credits and sign-out. Recovery and deletion follow in B12.
 
 ## Security and limits
 

@@ -7,11 +7,11 @@
 Sign in, select a release and choose **Log film**. A viewing date is the only required field once the release is selected. It starts on the browser’s local day. Use Today, Yesterday or the calendar to change it. Each deliberate new save adds a viewing, including a second viewing on the same date.
 
 - Drag the colour scale, enter a score, or use the plus and minus controls in steps of 0.1. **Clear rating** returns to unrated. Zero is a real score. Only an exact 10.0 gets the gold highlight.
-- Choose a feeling or write your own. In **Customize fields**, choose which of Rating, Feeling, Private note, Format and Film cut you want. Turn off every prompt for a date-only log. Hiding a field excludes it from this save. Turn it back on before saving to recover its draft value.
+- Choose up to three feelings or type your own. Press Enter to add one. Search Format by name, then add optional enhancements. Enter a custom edition if your cut is missing. In **Customize fields**, choose which of Rating, Feeling, Private note, Format and Edition / Cut you want. Turn off every prompt for a date-only log. Hiding a field excludes it from this save. Turn it back on before saving to recover its draft value.
 - Use **Save to diary** once. If the result is uncertain, **Retry save** resubmits the same information under the original request key. Keep the dialog open while retrying. Refreshing or leaving the page loses the in-memory draft and key. Check the diary before starting a new log.
 - Open **Diary** for a monthly Journal or a Posters grid. **My viewings** opens a film’s private history. Lists are ordered by viewing date and then by creation time, newest first. The poster layout has an expandable section for the details.
 
-The browser remembers the layout and visible prompts separately for each handle when local storage is available. Clearing site data resets these choices. Entries are stored in PostgreSQL, never in local storage. All entries and notes remain private. The full entry editor, deletion confirmation and publishing belong to later tickets. Use test data during development.
+The browser remembers the layout and visible prompts separately for each handle when local storage is available. Clearing site data resets these choices. Entries are stored in PostgreSQL, never in local storage. All entries and notes remain private. The last three standard format choices are remembered on this device. Custom text stays out of format history. Use test data during development.
 
 ## Rate by aspect
 
@@ -19,11 +19,17 @@ The browser remembers the layout and visible prompts separately for each handle 
 
 Switching modes keeps both drafts in the open editor. Saving keeps only the selected mode. Clearing all six inputs saves an unrated viewing. Open **View breakdown** in the diary to revisit the individual scores. Editing starts in the saved mode.
 
+## Find or delete a viewing
+
+Entries appear newest first under month headings. Viewing numbers count the full history of each film. Changing dates or deleting an entry updates the numbers. The time of creation and then the entry ID break same-day ties.
+
+Use the three dots in either layout to open the film, see all viewings, edit or delete an entry. Check the title and date before choosing **Delete viewing**. This permanently removes that entry, its rating and any notes. Other entries stay intact.
+
 ## Correct a rating
 
-Choose the number or pencil in Journal, Posters or My viewings. Choose **Unrated** to add a first score. Check the date in the editor when a film has several screenings. Type a value, move the slider, use the 0.1 controls or select **Clear rating**. The coloured number follows the scale, with lighter reds for text contrast on navy. The denominator is neutral. Only an exact 10.0 gets the gold glow.
+Choose the number or **Edit entry** in Journal, Posters or My viewings. Choose **Unrated** to add a first score. Check the date in the editor when a film has several screenings. Type a value, move the slider, use the 0.1 controls or select **Clear rating**. The coloured number follows the scale, with lighter reds for text contrast on navy. The denominator is neutral. Only an exact 10.0 gets the gold glow.
 
-**Save score** updates this viewing. The date, title, other details, creation time and position in history stay unchanged. **Cancel** and Escape close the editor without sending a change. The date link opens a private page for exactly this viewing. Copying that URL does not grant access.
+**Save changes** updates just the changed fields. You can also correct the date, note, feelings, format and edition. Editing always shows all fields, including those hidden in the new viewing form. A date change can move a viewing in the diary. **Cancel** and Escape close the editor without sending a change. The date link opens a private page for exactly this viewing. Copying that URL does not grant access.
 
 - If a save fails, keep the editor open. The draft stays in the dialog until you dismiss it or leave the page. An interrupted reply may have followed a successful write. Retrying the same score is safe.
 - If another tab changed the score first, choose **Check latest score**. Compare **Last saved** with the draft. Save again to replace that score, or cancel and refresh to keep the other change. The check includes the individual aspects even if the total stays the same.
@@ -37,7 +43,7 @@ The API derives the owner from the signed-in principal. An optional X-Expected-H
 
 The server checks a member’s receipt before loading a film. Missing films are resolved through TMDB outside the transaction. An existing local title remains readable when the provider is down. Remote artwork can become unavailable, in which case the diary displays the title. Receipt, local film, viewing and optional rating with its inputs commit in one PostgreSQL transaction. Concurrent saves with the same member, key and input resolve to one viewing. Changing a valid body under the same key returns 409.
 
-The server locks the owned viewing inside the edit transaction. A score correction affects only that viewing’s rating and its aspects. Clearing removes it, and adding a score inserts it. A failed second write rolls back the first. The REST API also accepts partial changes to viewing details and supports owner deletion. The web editor sends either the score or the selected aspects. Deletion cascades to the rating and retains the receipt so an old save cannot recreate the entry.
+The server locks the owned viewing inside the edit transaction. A score correction affects only that viewing’s rating and its aspects. Clearing removes it, and adding a score inserts it. A failed second write rolls back the first. The REST API also accepts partial changes to viewing details and supports owner deletion. When a rating changes the editor sends the score or the selected aspects alongside any other changed fields. Deletion cascades to the rating and retains the receipt so an old save cannot recreate the entry.
 
 ## Verify
 

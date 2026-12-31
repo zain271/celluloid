@@ -16,7 +16,7 @@ class Diary {
     record Film(int tmdbId, String title, Integer releaseYear, String posterUrl) {}
     record Viewing(String id, Film film, LocalDate watchedOn, BigDecimal score, String note, String mood,
                    String format, String cut, String visibility, Instant createdAt,
-                   java.util.Map<String,BigDecimal> aspects, String breakdownKey) {}
+                   java.util.Map<String,BigDecimal> aspects, String breakdownKey, long viewingNumber) {}
     record Page(List<Viewing> items, int page, boolean hasMore) {}
     record Saved(Viewing entry, boolean created) {}
     record Receipt(String fingerprint, Long viewingId) {}
@@ -37,6 +37,9 @@ class Diary {
     private static final String READ = """
             SELECT v.id, f.tmdb_id, f.title, f.release_year, f.poster_url, v.watched_on, r.score_tenths,
                    v.note, v.mood, v.format, v.cut, v.created_at,
+                   (SELECT count(*) FROM viewings prior
+                    WHERE prior.owner_id = v.owner_id AND prior.film_id = v.film_id
+                    AND (prior.watched_on, prior.created_at, prior.id) <= (v.watched_on, v.created_at, v.id)) AS viewing_number,
                    (SELECT jsonb_object_agg(a.aspect, a.tenths) FROM rating_aspects a
                     WHERE a.viewing_id = r.viewing_id) AS aspects
             FROM viewings v JOIN films f ON f.id = v.film_id
@@ -51,7 +54,7 @@ class Diary {
         return new Viewing(rs.getString("id"), film, rs.getObject("watched_on", LocalDate.class),
                 tenths == null ? null : tenths.movePointLeft(1), rs.getString("note"), rs.getString("mood"),
                 rs.getString("format"), rs.getString("cut"), "PRIVATE", rs.getTimestamp("created_at").toInstant(),
-                parts == null ? null : parts.scores(), parts == null ? null : parts.key());
+                parts == null ? null : parts.scores(), parts == null ? null : parts.key(), rs.getLong("viewing_number"));
     };
 
     long owner(String handle) {
@@ -59,10 +62,17 @@ class Diary {
     }
 
     Page list(long owner, Integer film, int page, int size) {
-        String order = " ORDER BY v.watched_on DESC, v.created_at DESC, v.id DESC LIMIT ? OFFSET ?";
-        long offset = (long) (page - 1) * size;
-        var rows = film == null ? db.query(READ + order, ROW, owner, size + 1, offset)
-                : db.query(READ + " AND f.tmdb_id = ?" + order, ROW, owner, film, size + 1, offset);
+        var args = new java.util.ArrayList<Object>();
+        args.add(owner);
+        String where = "";
+        if (film != null) {
+            where = " AND f.tmdb_id = ?";
+            args.add(film);
+        }
+        args.add(size + 1);
+        args.add((long) (page - 1) * size);
+        var rows = db.query(READ + where +
+                " ORDER BY v.watched_on DESC, v.created_at DESC, v.id DESC LIMIT ? OFFSET ?", ROW, args.toArray());
         return new Page(rows.stream().limit(size).toList(), page, rows.size() > size);
     }
 

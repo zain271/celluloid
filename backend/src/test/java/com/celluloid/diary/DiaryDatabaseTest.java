@@ -74,7 +74,7 @@ class DiaryDatabaseTest {
         assertTrue(diary.list(b, null, 1, 10).items().isEmpty());
         var corrected = diary.edit(a, id, edit, "89");
         assertEquals(new Diary.Viewing(entry.id(), entry.film(), entry.watchedOn(), new BigDecimal("9.1"),
-                "Private", "Wistful", "35 mm", "Festival", "PRIVATE", entry.createdAt(), null, null), corrected);
+                "Private", "Wistful", "35 mm", "Festival", "PRIVATE", entry.createdAt(), null, null, 1), corrected);
         assertEquals(corrected, diary.save(a, key, draft).entry());
         assertEquals(1, db.queryForObject("SELECT count(*) FROM viewings", Integer.class));
         assertEquals(91, db.queryForObject("SELECT score_tenths FROM ratings", Integer.class));

@@ -6,7 +6,7 @@ export const prompts = ['mood', 'note', 'format', 'cut'] as const
 export type Prompt = typeof prompts[number]
 type Details = Record<Prompt, string | null> & { tmdbId: number; watchedOn: string }
 export type Draft = Details & RatingInput
-export type Entry = Omit<Details,'tmdbId'> & {score: number | null; aspects: Scores | null; breakdownKey: string | null; id: string; film: Film; visibility: 'PRIVATE'; createdAt: string}
+export type Entry = Omit<Details,'tmdbId'> & {viewingNumber:number; score: number | null; aspects: Scores | null; breakdownKey: string | null; id: string; film: Film; visibility: 'PRIVATE'; createdAt: string}
 type Page = {items: Entry[]; hasMore: boolean; page: number}
 
 export function listEntries(handle: string, page: number, id?: number, signal?: AbortSignal) {
@@ -78,9 +78,13 @@ export function getEntry(handle: string, id: string, signal?: AbortSignal) {
   })
 }
 
-export function updateScore(handle: string, entry: Entry, rating: RatingInput) {
-  return write<Entry>('viewings/' + entry.id, 'PATCH', rating, {
+export function updateEntry(handle: string, entry: Entry, changes: Partial<Omit<Details, 'tmdbId'>> & Partial<RatingInput>) {
+  return write<Entry>('viewings/' + entry.id, 'PATCH', changes, {
     'X-Expected-Handle': handle,
     'X-Previous-Score-Tenths': entry.breakdownKey ?? (entry.score === null ? 'unrated' : String(Math.round(entry.score * 10))),
   })
+}
+
+export function deleteEntry(handle:string, id:string) {
+  return write<void>('viewings/'+id,'DELETE',undefined,{'X-Expected-Handle':handle})
 }

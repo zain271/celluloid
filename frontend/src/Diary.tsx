@@ -3,11 +3,12 @@ import { perfect } from './weights'
 import { ratingInk, SavedParts } from './Rating'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { AccountError } from './accountApi'
-import EditScore from './EditScore'
+import { EntryActions, DeleteDialog } from './DiaryActions'
+import EditViewing from './EditScore'
 import { getEntry, listEntries, preference, prettyDate, remember, type Entry } from './viewing'
 import { Artwork, Private } from './LogFilm'
 
-function Viewing({entry, grid, edit}: {entry:Entry; grid:boolean; edit: () => void}) {
+function Viewing({entry, grid, edit, remove}: {entry:Entry; grid:boolean; edit: () => void; remove:()=>void}) {
   const {film,watchedOn,note,mood,format,cut,score} = entry
   const label = score === null ? 'Unrated' : score.toFixed(1)
   const extras = [mood, format, cut].filter(Boolean)
@@ -19,11 +20,13 @@ function Viewing({entry, grid, edit}: {entry:Entry; grid:boolean; edit: () => vo
       <a className="entry-link" href={scoped('/diary?entry=' + entry.id)} title="Open this viewing">
         <time dateTime={watchedOn}>{prettyDate(watchedOn)}</time>
       </a>
+      {entry.viewingNumber>1 && <span className="rewatch">↻ Viewing {entry.viewingNumber}</span>}
       <h3><a href={scoped('/films/' + film.tmdbId)}>{film.title}</a> <small>{film.releaseYear}</small></h3>
       {!grid && extras.length > 0 && <p className="tags">{extras.join('  ·  ')}</p>}
-      {!grid && note && <p className="memory">{note}</p>}
+      {!grid && note && <details className="extra"><summary>Private note</summary><p className="memory">{note}</p></details>}
       {entry.aspects && <SavedParts parts={entry.aspects}/>}
     </div>
+    <div className="entry-actions">
     <button className="edit-rating" type="button" onClick={edit} aria-haspopup="dialog"
       title={score === null ? 'Add score' : 'Edit score'}
       aria-label={(score === null ? 'Add score' : 'Edit score') + ' for ' + film.title + ', ' + prettyDate(watchedOn) + ', ' + label}>
@@ -31,11 +34,9 @@ function Viewing({entry, grid, edit}: {entry:Entry; grid:boolean; edit: () => vo
         style={{'--score-ink':ratingInk(score,entry.aspects)} as CSSProperties}>
         {label}{score !== null && <small> / 10</small>}
       </span>
-      <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1 1-5ZM14 6l4 4"/>
-      </svg>
     </button>
+    <EntryActions entry={entry} edit={edit} remove={remove}/>
+    </div>
     {grid && (note || extras.length > 0) && <details className="extra">
       <summary>Entry details</summary>
       {extras.length > 0 && <p className="tags">{extras.join(' · ')}</p>}
@@ -48,11 +49,25 @@ export default function Diary({handle, url}: {handle:string; url:string}) {
   const params = new URL(url).searchParams
   const entryId = params.get('entry')
   const [editing, setEditing] = useState<Entry>()
+  const [deleting,setDeleting] = useState<Entry>()
   const [notice, setNotice] = useState('')
   function saved(updated: Entry) {
     setResult(current => current && {...current, items:current.items.map(item => item.id === updated.id ? updated : item)})
     setEditing(undefined)
-    setNotice(updated.score === null ? 'Rating cleared' : 'Score saved')
+    setNotice('Changes saved')
+    if (editing?.watchedOn !== updated.watchedOn) {
+      if (!entryId && page>1) location.replace(scoped('/diary?entry='+updated.id))
+      else setRetry(n=>n+1)
+    }
+  }
+  function removed() {
+    setDeleting(undefined)
+    if(entryId || (page>1 && items.length===1)) {
+      location.replace(scoped('/diary'+(filmId?'?film='+filmId:'')))
+      return
+    }
+    setNotice('Viewing deleted')
+    setRetry(n=>n+1)
   }
   const filmId = Number(params.get('film')) || undefined
   const page = Math.max(1, Number(params.get('page')) || 1)
@@ -72,6 +87,15 @@ export default function Diary({handle, url}: {handle:string; url:string}) {
     })
     return () => abort.abort()
   },[page,filmId,entryId,handle,retry])
+  useEffect(()=>{
+    function outside(e:Event) {
+      document.querySelectorAll<HTMLDetailsElement>('.disclosure[open]').forEach(node=>{
+        if(!node.contains(e.target as Node)) node.open=false
+      })
+    }
+    document.addEventListener('pointerdown',outside)
+    return ()=>document.removeEventListener('pointerdown',outside)
+  },[])
   const items = result?.items ?? []
   const path = (n:number) => '/diary?page=' + n + (filmId ? '&film=' + filmId : '')
   const groups = new Map<string,Entry[]>()
@@ -83,12 +107,13 @@ export default function Diary({handle, url}: {handle:string; url:string}) {
   return <section className="diary">
     <div className="diary-heading">
       <div><Private/><h1>{entryId !== null ? 'Diary entry' : filmId ? 'Viewing history' : 'My diary'}</h1></div>
-      <div className="layout" role="group" aria-label="Diary layout">
+      <div className="layout"  role="group" aria-label="Diary layout">
         {['Journal','Posters'].map(name => <button key={name} type="button" aria-pressed={grid === (name === 'Posters')}
           onClick={() => {setGrid(name === 'Posters'); remember(handle,'layout',name.toLowerCase())}}>{name}</button>)}
       </div>
     </div>
-    {editing && <EditScore handle={handle} entry={editing} close={() => setEditing(undefined)} saved={saved}/>}
+    {deleting && <DeleteDialog entry={deleting} handle={handle} close={()=>setDeleting(undefined)} done={removed}/>}
+    {editing && <EditViewing handle={handle} entry={editing} close={() => setEditing(undefined)} saved={saved}/>}
     {notice && <p className="saved score-saved" role="status" onAnimationEnd={() => setNotice('')}>{notice}</p>}
     {(entryId !== null || filmId) && <a className="back" href={scoped('/diary')}>← All entries</a>}
     {error ? <div className="catalogue-message" role="alert"><p>{error}</p>
@@ -102,7 +127,7 @@ export default function Diary({handle, url}: {handle:string; url:string}) {
         <section key={month} className="month">
           <h2>{month}</h2>
           <div className={grid ? 'poster-journal' : 'journal'}>
-            {entries.map(entry => <Viewing key={entry.id} entry={entry} grid={grid} edit={() => {setNotice(''); setEditing(entry)}}/>)}
+            {entries.map(entry => <Viewing key={entry.id} entry={entry} grid={grid} remove={()=>setDeleting(entry)} edit={() => {setNotice(''); setEditing(entry)}}/>)}
           </div>
         </section>)}
     {entryId === null && result && (page > 1 || result.hasMore) && <nav aria-label="Diary pages" className="pages">
