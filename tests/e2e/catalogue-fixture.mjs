@@ -27,6 +27,13 @@ createServer((req, res) => {
     return reply({offline})
   }
   if (req.headers.authorization !== 'Bearer fixture-only') return reply({}, 401)
+  const artists = [{id:8101,name:'Jo Bell',known_for_department:'Directing'},
+    {id:8102,name:'Mira Rose',known_for_department:'Acting'}]
+  if (pathname === '/3/search/person') return reply({results:artists.filter(a =>
+    a.name.toLowerCase().includes(params.get('query').toLowerCase()))})
+  const artist = artists.find(a => pathname === '/3/person/' + a.id)
+  if (artist) return reply({...artist, biography:'A filmmaker.', movie_credits:{
+    crew:artist.id===8101?films.map(f=>({...f,job:'Director'})):[],cast:artist.id===8102?films:[]}})
   if (pathname === '/3/movie/popular') return reply({results:[shelf[1]]})
   if (pathname === '/3/discover/movie') return reply({results:shelf.slice(2).map(m=>({...m,backdrop_path:'/scene.jpg'})),total_pages:1})
   if (pathname === '/3/trending/movie/week') return reply({ results: shelf })
@@ -54,6 +61,6 @@ createServer((req, res) => {
   if (!current) return reply({}, 404)
   if (params.get('append_to_response') !== 'credits,recommendations') return reply({},400)
   return reply({...current, vote_average:8.23,vote_count:617,original_language:'fr',production_countries:[{name:'Canada'}], poster_path:'/test.jpg', backdrop_path:'/scene.jpg', runtime:98, overview:'A projectionist returns to the coast for a final screening.',
-    genres:[{name:'Drama'}], credits:{crew:[{name:'Jo Bell',job:'Director'}],cast:[{name:'Mira Rose',character:'Lou'}]},
+    genres:[{name:'Drama'}], credits:{crew:[{id:8101,name:'Jo Bell',job:'Director'}],cast:[{id:8102,name:'Mira Rose',character:'Lou'}]},
     recommendations:{results:all.filter(item=>item.id !== current.id)}})
 }).listen(4197, '127.0.0.1')

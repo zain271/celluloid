@@ -13,7 +13,7 @@ export type Details = Film & {
   runtimeMinutes: number | null
   genres: string[]
   synopsis: string | null
-  credits: { name: string; role: string }[]
+  credits: { name: string; role: string; personId?: number }[]
   related: Film[]
 }
 

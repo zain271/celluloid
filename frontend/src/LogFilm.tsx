@@ -1,9 +1,9 @@
-import { DateField, ViewingFields, detailsOf, labels, recentFormat } from './ViewingFields'
+import { DateField, DetailFields, useDetails, recentFormat } from './ViewingFields'
 import { scoped } from './scope'
 import { Rating, useRating } from './Rating'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AccountError } from './accountApi'
-import { day, preference, prettyDate, prompts, remember, saveEntry,
+import { day, preference, prettyDate, remember, saveEntry,
   type Entry, type Prompt } from './viewing'
 import type { Details, Film } from './films'
 
@@ -27,16 +27,13 @@ export default function LogFilm({film, handle, close, success}: Props) {
   const [date, setDate] = useState(() => day())
   const rating = useRating()
   const [showScore, setShowScore] = useState(() => preference(handle,'quick-score','yes') === 'yes')
-  const [fields, setFields] = useState(() => prompts.filter(p =>
-    preference(handle, 'log-fields', 'mood,note,format,cut').split(',').includes(p)))
-  const [details, setDetails] = useState(()=>detailsOf())
-  const [custom, setCustom] = useState(false)
+  const editor = useDetails(handle)
+  const {fields,details,recent} = editor
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [uncertain, setUncertain] = useState(false)
   const [discard, setDiscard] = useState(false)
   const intent = useRef({body:'', key:''})
-  const recent = preference(handle,'recent-formats','').split('|').filter(Boolean)
   const score = showScore ? rating.score : null
   useEffect(() => {
     const node = dialog.current!
@@ -47,11 +44,6 @@ export default function LogFilm({film, handle, close, success}: Props) {
     if (busy) return
     if (rating.started || date !== day() || Object.values(details).some(Boolean) || uncertain) setDiscard(true)
     else close()
-  }
-  function toggle(field: Prompt) {
-    const next = fields.includes(field) ? fields.filter(p => p !== field) : [...fields, field]
-    setFields(next)
-    remember(handle, 'log-fields', next.join(','))
   }
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -103,21 +95,7 @@ export default function LogFilm({film, handle, close, success}: Props) {
           {!showScore && rating.started && <p className="mode-note" role="note">
             Your rating is hidden. Show it in Customize fields to include it in this save.
           </p>}
-          <div className="personal">
-            <strong>Entry details</strong>
-            <button type="button" aria-expanded={custom} onClick={() => setCustom(!custom)}>
-              {custom ? 'Done' : 'Customize fields'}</button>
-          </div>
-          {custom && <div className="choices21">
-            <p>Choose what to show each time on this browser. Hidden fields stay out of this save.</p>
-            <button type="button" aria-pressed={showScore} onClick={() => {
-              remember(handle,'quick-score',showScore ? 'no' : 'yes')
-              setShowScore(!showScore)
-            }}>{showScore ? '✓ ' : '+ '}Rating</button>
-            {prompts.map(p => <button type="button" key={p} aria-pressed={fields.includes(p)}
-              onClick={() => toggle(p)}>{fields.includes(p) ? '✓ ' : '+ '}{labels[p]}</button>)}
-          </div>}
-          <ViewingFields fields={prompts.filter(p=>fields.includes(p))} value={details} change={setDetails} recent={recent}/>
+          <DetailFields editor={editor} scoreToggle={{showScore,setShowScore}}/>
         </fieldset>
         <div className="log-bottom">
           {message && <p role="alert">{message}</p>}

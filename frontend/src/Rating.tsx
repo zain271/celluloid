@@ -55,7 +55,7 @@ export function useRating(initial?: Pick<Entry,'score'|'aspects'>) {
   const count = Object.keys(parts).length
   const score = split ? weighted(parts) : readScore(quick)
   const payload: RatingInput = split && count ? {aspects:parts} : {score}
-  function matches(entry: Entry) {
+  function matches(entry: Pick<Entry,'score'|'aspects'>) {
     return score === entry.score && sameParts(payload.aspects, entry.aspects)
   }
   return {split, setSplit, quick, setQuick, fields, parts, count, score, payload, matches,

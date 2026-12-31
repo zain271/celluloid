@@ -38,7 +38,12 @@ final class Catalogue {
 
     record Film(int tmdbId, String title, Integer releaseYear, String posterUrl) {}
     record Page(List<Film> items, int page, boolean hasMore) {}
-    record Credit(String name, String role) {}
+    record Credit(String name, String role, Integer personId) {
+        Credit {
+            // Phase 2 daily features predate person links.
+            if (personId == null) personId = 0;
+        }
+    }
     record Details(int tmdbId, String title, Integer releaseYear, String posterUrl, String backdropUrl,
                    Integer runtimeMinutes, String synopsis, List<String> genres,
                    List<Credit> credits, List<Film> related, Metadata metadata) {}
@@ -129,7 +134,7 @@ final class Catalogue {
         var people = data.path("credits");
         for (var person : people.path("crew")) {
             String name = text(person, "name");
-            if (name != null && "Director".equals(text(person, "job"))) credits.add(new Credit(name, "Director"));
+            if (name != null && "Director".equals(text(person, "job"))) credits.add(new Credit(name, "Director", person.path("id").intValue(0)));
         }
         var actors = new ArrayList<String>();
         for (var person : people.path("cast")) {
@@ -138,7 +143,7 @@ final class Catalogue {
             actors.add(name);
             if (actors.size() > 6) continue;
             String role = text(person, "character");
-            credits.add(new Credit(name, role == null ? "Cast" : role));
+            credits.add(new Credit(name, role == null ? "Cast" : role, person.path("id").intValue(0)));
         }
         var countries = new ArrayList<String>();
         for (var country : data.path("production_countries")) {
@@ -153,6 +158,48 @@ final class Catalogue {
         return new Details(id, film.title(), film.releaseYear(), film.posterUrl(),
                 image(data, "backdrop_path", "w1280"), runtime > 0 ? runtime : null,
                 text(data, "overview"), genres, credits, list(data.path("recommendations").path("results"), id, 6), metadata);
+    }
+
+    record Artist(int id, String name, String image, String department) {}
+    record Biography(Artist person, String biography, List<Film> directed, List<Film> acted) {}
+
+    private Artist artist(JsonNode node) {
+        int id = node.path("id").intValue(0);
+        String name = text(node, "name");
+        if (id < 1 || name == null || adult(node)) throw new Missing();
+        return new Artist(id, name, image(node, "profile_path", "w185"), text(node, "known_for_department"));
+    }
+
+    List<Artist> people(String query) {
+        var data = get("/search/person?include_adult=false&language=en-US&query=" +
+                UriUtils.encode(query, StandardCharsets.UTF_8), deadline(), false);
+        var artists = new ArrayList<Artist>();
+        for (var item : results(data)) {
+            if (!adult(item) && text(item,"name") != null && item.path("id").intValue(0)>0)
+                artists.add(artist(item));
+        }
+        return artists;
+    }
+
+    Biography biography(int id) {
+        var data = get("/person/" + id + "?language=en-US&append_to_response=movie_credits", deadline(), true);
+        Artist person = artist(data);
+        if (person.id()!=id) throw new Unavailable();
+        var credits = data.path("movie_credits");
+        if (!credits.isObject()) throw new Unavailable();
+        return new Biography(person, text(data,"biography"),
+                filmography(credits.path("crew"), true), filmography(credits.path("cast"), false));
+    }
+
+    private static List<Film> filmography(JsonNode rows, boolean directing) {
+        var found = new java.util.LinkedHashMap<Integer,Film>();
+        for (var row : rows) {
+            if (adult(row) || (directing && !"Director".equals(text(row,"job")))) continue;
+            if (row.path("id").intValue(0)<1 || text(row,"title")==null) continue;
+            Film film = summary(row);
+            found.putIfAbsent(film.tmdbId(), film);
+        }
+        return new ArrayList<>(found.values());
     }
 
     private static JsonNode results(JsonNode page) {

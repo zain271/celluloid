@@ -36,7 +36,7 @@ class LibraryController {
     record Title(int tmdbId, String title, Integer releaseYear, String posterUrl, Integer runtimeMinutes,
                  JsonNode metadata, boolean stale, Instant added, Instant queued, boolean priority,
                  LocalDate watchedOn, boolean direct, BigDecimal score, Map<String,BigDecimal> breakdown,
-                 Map<String,BigDecimal> aspects) {}
+                 Map<String,BigDecimal> aspects, JsonNode details) {}
 
     // Resolve each aspect independently. Unrated viewings never erase an earlier score.
     private static final String QUERY = """
@@ -62,7 +62,7 @@ class LibraryController {
                 jsonb_object_agg(aspect,tenths) FILTER(WHERE aspect<>'overall') AS aspects
               FROM latest GROUP BY film_id
             )
-            SELECT f.*,least(h.added,l.marked_at) AS added,h.watched,l.queued_at,l.priority,
+            SELECT f.*,least(h.added,l.marked_at) AS added,h.watched,l.queued_at,l.priority,coalesce(l.details,'{}'::jsonb) AS details,
               f.refreshed_at IS NULL OR f.refreshed_at < now()-interval '7 days' AS stale,
               t.score,t.parts,t.aspects,EXISTS(SELECT 1 FROM film_scores s WHERE s.owner_id=l.owner_id
                 AND s.film_id=f.id AND aspect='overall') AS direct
@@ -84,7 +84,10 @@ class LibraryController {
 
     @GetMapping
     List<Title> list(Principal member, @RequestHeader(value="X-Expected-Handle",required=false) String expected) {
-        long id=owner(member,expected);
+        return titlesFor(owner(member,expected));
+    }
+
+    List<Title> titlesFor(long id) {
         return db.query(QUERY,(rs,i)-> {
             var added=rs.getTimestamp("added");
             var queued=rs.getTimestamp("queued_at");
@@ -95,7 +98,8 @@ class LibraryController {
                     metadata==null ? null : json.readTree(metadata),rs.getBoolean("stale"),
                     added==null ? null : added.toInstant(),queued==null ? null : queued.toInstant(),
                     rs.getBoolean("priority"),rs.getObject("watched",LocalDate.class),rs.getBoolean("direct"),
-                    score==null ? null : score.movePointLeft(1),parts(rs.getString("parts")),parts(rs.getString("aspects")));
+                    score==null ? null : score.movePointLeft(1),parts(rs.getString("parts")),parts(rs.getString("aspects")),
+                    json.readTree(rs.getString("details")));
         },id,id,id);
     }
 
@@ -107,7 +111,7 @@ class LibraryController {
         if(id<1 || !Set.of("watch","unwatch","queue","remove","pin","unpin","rate","clear","refresh").contains(action))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         var draft=action.equals("rate") ? NewViewing.changes(body) : null;
-        if (draft!=null && (draft.tenths()==null || !Set.of("score","aspects").containsAll(draft.supplied())))
+        if (draft!=null && (draft.date()!=null || (draft.supplied().contains("score") && draft.tenths()==null)))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 
         var ids=db.queryForList("SELECT id FROM films WHERE tmdb_id=?", Long.class,id);
@@ -142,7 +146,7 @@ class LibraryController {
                 case "unwatch" -> {
                     if(Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM viewings"+where+")",Boolean.class,owner,key)))
                         throw new ResponseStatusException(HttpStatus.CONFLICT);
-                    db.update("UPDATE library SET marked_at=NULL"+where,owner,key);
+                    db.update("UPDATE library SET marked_at=NULL,details='{}'::jsonb"+where,owner,key);
                     db.update("DELETE FROM film_scores"+where,owner,key);
                 }
                 case "clear" -> db.update("DELETE FROM film_scores"+where,owner,key);
@@ -152,6 +156,18 @@ class LibraryController {
                         action.equals("pin"),owner,key);
             }
             if(draft!=null) {
+                // Merge only submitted keys. A JSON null explicitly removes a saved field.
+                var changes = json.createObjectNode();
+                var supplied = draft.supplied();
+                if(supplied.contains("mood")) changes.put("mood",draft.mood());
+                if(supplied.contains("note")) changes.put("note",draft.note());
+                if(supplied.contains("format")) changes.put("format",draft.format());
+                if(supplied.contains("cut")) changes.put("cut",draft.cut());
+                if(!changes.isEmpty()) db.update(
+                        "UPDATE library SET details=jsonb_strip_nulls(details || ?::jsonb)"+where,
+                        json.writeValueAsString(changes),owner,key);
+            }
+            if(draft!=null && draft.tenths()!=null) {
                 var b=draft.breakdown();
                 score(owner,key,"overall",draft.tenths(),b==null?null:json.writeValueAsString(b.values()));
                 if(b!=null) b.values().forEach((name,n)->score(owner,key,name,n,null));

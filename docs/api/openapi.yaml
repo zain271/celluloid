@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Celluloid private diary API
-  version: 0.7.0
+  version: 0.8.0
   description: Private diary with Quick Score and weighted ratings. All film IDs and examples are
     synthetic. Account and catalogue operations run locally. The diary API supports private creation, reading, correction and deletion.
 servers:
@@ -11,10 +11,106 @@ tags:
   - name: Session
   - name: Films
   - name: Diary
+  - name: Profiles
 security:
   - sessionCookie: []
 
 paths:
+  /profiles:
+    get:
+      tags: [Profiles]
+      operationId: findMembers
+      parameters:
+        - {name: query, in: query, required: true, schema: {type: string, minLength: 2, maxLength: 25}}
+      responses:
+        '200': {description: Up to 20 matching handles. Only public results include a display name.}
+        '404': {description: Search is disabled in the demo.}
+    put:
+      tags: [Profiles]
+      operationId: replaceMyProfile
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+        - {in: header, name: X-Expected-Handle, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision, handle, visible, settings]
+              properties:
+                revision: {type: integer, minimum: 0}
+                handle: {type: string, pattern: '^[a-z0-9_]{3,24}$'}
+                visible: {type: boolean}
+                photo: {type: [string, 'null'], description: Square JPEG data URL up to 512 px.}
+                settings:
+                  type: object
+                  description: Complete settings from the owner projection. See docs/profiles.md.
+      responses:
+        '200': {description: Saved. Renaming the account ends the current session.}
+        '400': {description: Invalid selection or settings.}
+        '403': {description: Invalid CSRF token or restricted demo action.}
+        '409': {description: Stale revision or username conflict.}
+        '413': {description: Payload exceeds 320000 bytes.}
+  /profiles/self/avatar:
+    get:
+      tags: [Profiles]
+      operationId: myAvatar
+      parameters:
+        - {in: header, name: X-Expected-Handle, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Own avatar choice and optional JPEG data URL.}
+  /profiles/{handle}:
+    get:
+      tags: [Profiles]
+      operationId: memberProfile
+      parameters:
+        - {in: path, name: handle, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Owner view or permitted member projection. Private profiles return only handle and visibility flags to other members.}
+        '404': {description: Unavailable profile.}
+  /profiles/{handle}/shared/{section}:
+    get:
+      tags: [Profiles]
+      operationId: sharedProfileSection
+      parameters:
+        - {in: path, name: handle, required: true, schema: {type: string}}
+        - {in: path, name: section, required: true, schema: {type: string, enum: [films, diary, watchlist]}}
+        - {in: query, name: page, schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        '200': {description: Up to 24 film summaries. Only shared diary rows include a viewing date.}
+        '404': {description: Hidden or unavailable section.}
+  /people:
+    get:
+      tags: [Profiles]
+      operationId: searchPeople
+      security: []
+      parameters:
+        - {in: query, name: query, required: true, schema: {type: string, maxLength: 100}}
+      responses:
+        '200': {description: Matching catalogue people.}
+  /people/{id}:
+    get:
+      tags: [Profiles]
+      operationId: personFilmography
+      security: []
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: Person summary and biography with distinct acting and directing credits.}
+        '404': {description: No such person.}
+  /people/pick/{kind}/{id}:
+    get:
+      tags: [Profiles]
+      operationId: resolveFavourite
+      security: []
+      parameters:
+        - {in: path, name: kind, required: true, schema: {type: string, enum: [film, directors, actors]}}
+        - {in: path, name: id, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: Catalogue selection for the profile editor.}
+        '400': {description: Invalid identifier or role.}
   /films/featured:
     get:
       tags: [Films]
@@ -90,8 +186,16 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              description: Send an empty object except for rate, which takes either score or aspects.
+              description: |
+                Send an empty object except for rate. For rate, submit a score or aspects,
+                private undated details, or both. Omitted fields are preserved and null
+                removes a detail. Saving marks the film watched without creating a viewing.
+                Clear removes only undated scores. Unwatch removes undated details too.
               properties:
+                mood: {type: [string, 'null'], maxLength: 80}
+                note: {type: [string, 'null'], maxLength: 4000}
+                format: {type: [string, 'null'], maxLength: 80}
+                cut: {type: [string, 'null'], maxLength: 100}
                 score: {$ref: '#/components/schemas/Score'}
                 aspects: {$ref: '#/components/schemas/Aspects'}
       responses:
@@ -1142,6 +1246,15 @@ components:
         priority: {type: boolean}
         watchedOn: {type: [string, 'null'], format: date}
         direct: {type: boolean}
+        details:
+          type: object
+          description: Private undated fields for this account and film.
+          additionalProperties: false
+          properties:
+            mood: {type: string, maxLength: 80}
+            note: {type: string, maxLength: 4000}
+            format: {type: string, maxLength: 80}
+            cut: {type: string, maxLength: 100}
         score: {type: [number, 'null']}
         breakdown: {anyOf: [{$ref: '#/components/schemas/Aspects'}, {type: 'null'}]}
         aspects: {anyOf: [{$ref: '#/components/schemas/Aspects'}, {type: 'null'}]}
@@ -1207,6 +1320,7 @@ components:
                 type: string
               role:
                 type: string
+              personId: {type: integer, minimum: 0, description: Zero when the provider supplied no ID.}
         related:
           type: array
           items:

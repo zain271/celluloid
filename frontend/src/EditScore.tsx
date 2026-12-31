@@ -1,9 +1,9 @@
-import { DateField, ViewingFields, detailsOf } from './ViewingFields'
+import { DateField, DetailFields, useDetails } from './ViewingFields'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { AccountError } from './accountApi'
 import { Rating, ratingInk, SavedParts, useRating } from './Rating'
 import { Artwork } from './LogFilm'
-import { getEntry, prettyDate, prompts, updateEntry, type Entry } from './viewing'
+import { getEntry, prettyDate, updateEntry, type Entry } from './viewing'
 
 type Props = {
   handle: string
@@ -22,10 +22,8 @@ export default function EditViewing({handle, entry, close, saved}: Props) {
   const [uncertain, setUncertain] = useState(false)
   const score = rating.score
   const [date,setDate] = useState(entry.watchedOn)
-  const [details,setDetails] = useState(()=>detailsOf(entry))
-  const original = detailsOf(entry)
-  // Omit fields that the user did not edit, including hidden and legacy values.
-  const attributes = Object.fromEntries(prompts.filter(p=>details[p]!==original[p]).map(p=>[p,details[p].trim() || null]))
+  const editor = useDetails(handle,entry)
+  const {details,changes:attributes} = editor
   const updates = {...attributes,...(date===entry.watchedOn ? {} : {watchedOn:date})}
   const dirty = Object.keys(updates).length>0
   const unchanged = !dirty && rating.matches(base) && !uncertain && !conflict
@@ -54,7 +52,7 @@ export default function EditViewing({handle, entry, close, saved}: Props) {
         if (!dirty && rating.matches(current)) saved(current)
         else setMessage('Your draft is still here. Review the latest score before saving.')
       } else {
-        if (details.format.length>80) {setMessage('Shorten the format to 80 characters.');return}
+        if (editor.fields.includes('format') && details.format.length>80) {setMessage('Shorten the format to 80 characters.');return}
         saved(await updateEntry(handle, base, rating.matches(base) ? updates : {...updates,...rating.payload}))
       }
     } catch (error) {
@@ -94,8 +92,7 @@ export default function EditViewing({handle, entry, close, saved}: Props) {
         <Rating rating={rating}/>
         <p className="last-score">Last saved <strong style={{color:ratingInk(base.score,base.aspects)}}>{base.score === null ? 'Unrated' : base.score.toFixed(1) + ' / 10'}</strong></p>
         {base.aspects && <SavedParts parts={base.aspects}/>}
-        <div className="personal"><strong>Entry details</strong></div>
-        <ViewingFields value={details} change={setDetails}/>
+        <DetailFields editor={editor}/>
       </fieldset>
       <div className="log-bottom">
         {message && <p role="alert">{message}</p>}
