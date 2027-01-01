@@ -25,6 +25,9 @@ final class Accounts {
     private final SecureRandom random = new SecureRandom();
     private final String dummyHash;
 
+    @Value("${celluloid.registration.codes-per-ip:30}")
+    private int codesPerIp = 30;
+
     // Single-instance development limit. Replace with a shared limiter before scaling out.
     private final Cache<String, AtomicInteger> attempts = Caffeine.newBuilder()
             .expireAfterWrite(Duration.ofMinutes(1)).maximumSize(10000).build();
@@ -70,7 +73,7 @@ final class Accounts {
 
     Challenge sendCode(String address, String source) {
         String email = address.toLowerCase(Locale.ROOT);
-        limit("send-ip:" + source, 30);
+        limit("send-ip:" + source, codesPerIp);
         limit("send:" + email, 3);
         String code = String.format(Locale.ROOT, "%08d", random.nextInt(100_000_000));
         boolean known = db.sql("SELECT EXISTS (SELECT 1 FROM accounts WHERE email = ?)")
