@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { day, prompts, type Entry, type Prompt } from './viewing'
+import { day, prompts, preference, remember, type Prompt } from './viewing'
 
 type Group = [string, string[]]
 const feelings: Group[] = [
@@ -22,7 +22,7 @@ const editions: Group[] = [['Edition / Cut',['Theatrical cut','Director’s cut'
 const enhancements = ['3D','D-BOX','High frame rate','Dolby Atmos']
 export const labels = {mood:'Feeling', note:'Private note', format:'Format', cut:'Edition / Cut'}
 export type Details = Record<Prompt,string>
-export function detailsOf(entry?:Entry):Details {
+export function detailsOf(entry?:SavedDetails):Details {
   return {mood:entry?.mood ?? '',note:entry?.note ?? '',format:entry?.format ?? '',cut:entry?.cut ?? ''}
 }
 export function DateField({value,change}:{value:string;change:(day:string)=>void}) {
@@ -157,4 +157,47 @@ export function ViewingFields({value,change,fields=prompts,recent=[]}:{
         })}
       </div>}</>}
   </div>)}</>
+}
+
+export type SavedDetails = Partial<Record<Prompt,string|null>>
+
+export function useDetails(handle:string, saved?:SavedDetails) {
+  const [original] = useState(()=>detailsOf(saved))
+  const [details,setDetails] = useState(original)
+  const [fields,setFields] = useState(()=>prompts.filter(p=>
+    preference(handle,'log-fields',prompts.join(',')).split(',').includes(p)))
+  const recent = preference(handle,'recent-formats','').split('|').filter(Boolean)
+  function toggle(field:Prompt) {
+    const next = fields.includes(field) ? fields.filter(p=>p!==field) : [...fields,field]
+    setFields(next)
+    remember(handle,'log-fields',next.join(','))
+  }
+  const changes = Object.fromEntries(fields.filter(p=>details[p].trim()!==original[p])
+    .map(p=>[p,details[p].trim() || null]))
+  return {handle,fields,details,setDetails,toggle,recent,changes}
+}
+
+export function DetailFields({editor,title='Entry details',scoreToggle}:{
+  editor:ReturnType<typeof useDetails>; title?:string
+  scoreToggle?:{showScore:boolean;setShowScore:(show:boolean)=>void}
+}) {
+  const {handle,fields,details,setDetails,toggle,recent} = editor
+  const [custom,setCustom] = useState(false)
+  return <>
+    <div className="personal">
+      <strong>{title}</strong>
+      <button type="button" aria-expanded={custom} onClick={() => setCustom(!custom)}>
+        {custom ? 'Done' : 'Customize fields'}</button>
+    </div>
+    {custom && <div className="choices21">
+      <p>Choose what to show each time on this browser. Hidden fields stay out of this save.</p>
+      {scoreToggle && <button type="button" aria-pressed={scoreToggle.showScore} onClick={() => {
+        remember(handle,'quick-score',scoreToggle.showScore ? 'no' : 'yes')
+        scoreToggle.setShowScore(!scoreToggle.showScore)
+      }}>{scoreToggle.showScore ? '✓ ' : '+ '}Rating</button>}
+      {prompts.map(p => <button type="button" key={p} aria-pressed={fields.includes(p)}
+        onClick={() => toggle(p)}>{fields.includes(p) ? '✓ ' : '+ '}{labels[p]}</button>)}
+    </div>}
+    <ViewingFields fields={prompts.filter(p=>fields.includes(p))} value={details} change={setDetails} recent={recent}/>
+  </>
 }

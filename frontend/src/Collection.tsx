@@ -5,11 +5,12 @@ import type {Film,Metadata} from './films'
 import type {Scores} from './weights'
 import {Rating,ratingInk,useRating} from './Rating'
 import {Artwork,Private} from './LogFilm'
-import {listEntries,prettyDate,type Entry} from './viewing'
+import {DetailFields,useDetails,recentFormat,type SavedDetails} from './ViewingFields'
+import {remember,listEntries,prettyDate,type Entry} from './viewing'
 
 export type Title=Film & {
   metadata:Metadata|null; runtimeMinutes:number|null; added:string|null; queued:string|null; priority:boolean
-  direct:boolean; score:number|null; breakdown:Scores|null; aspects:Scores|null; watchedOn:string|null; stale:boolean
+  details:SavedDetails; direct:boolean; score:number|null; breakdown:Scores|null; aspects:Scores|null; watchedOn:string|null; stale:boolean
 }
 type Action='watch'|'unwatch'|'queue'|'remove'|'pin'|'unpin'|'rate'|'clear'
 type Store={
@@ -69,8 +70,9 @@ export function Collection({handle,children,hydrate}:{handle?:string;children:Re
   function show(film:Film,rate=false){setError('');setPopup({film,rate})}
   async function change(film:Film,action:Action,body:object={}){
     if(busy)return false
-    if(action==='unwatch' && rows.get(film.tmdbId)?.direct &&
-      !window.confirm('Remove '+film.title+' from My Films and erase its undated ratings?'))return false
+    const current=rows.get(film.tmdbId)
+    if(action==='unwatch' && (current?.direct || Object.keys(current?.details??{}).length) &&
+      !window.confirm('Remove '+film.title+' from My Films and erase its undated ratings and details?'))return false
     setBusy(true);setError('')
     try{
       await write('library/'+film.tmdbId+'/'+action,'PUT',body,{'X-Expected-Handle':handle!})
@@ -112,21 +114,39 @@ function Options({film,rate,error,close}:{film:Film;rate:boolean;error:string;cl
   const ref=useRef<HTMLDialogElement>(null)
   const lib=useLibrary()!
   const row=lib.rows.get(film.tmdbId)
-  const rating=useRating(row?{score:row.score,aspects:row.breakdown}:undefined)
+  const [initial]=useState(()=>({score:row?.score??null,aspects:row?.breakdown??null}))
+  const rating=useRating(initial)
+  const editor=useDetails(lib.handle,row?.details)
+  const changed=Object.keys(editor.changes).length>0
+  const invalid=editor.fields.includes('format') && editor.details.format.length>80
+  const saveScore=rating.score!=null && !rating.matches(initial)
+  const canSave=!lib.busy && !invalid && !Number.isNaN(rating.score) && (changed||saveScore)
+    && !(rating.score===null && initial.score!==null)
+  async function save(){
+    if(!canSave)return
+    const body={...editor.changes,...(saveScore?rating.payload:{})}
+    if(await lib.change(film,'rate',body)){
+      const format=recentFormat(editor.changes.format)
+      if(format)remember(lib.handle,'recent-formats',[format,...editor.recent.filter(x=>x!==format)].slice(0,3).join('|'))
+    }
+  }
   useEffect(()=>{const el=ref.current!;el.showModal();return ()=>el.close()},[])
   return <dialog ref={ref} className="log" aria-labelledby="option-title" onCancel={e=>{e.preventDefault();if(!lib.busy)close()}}>
     <div className="log-head"><Artwork film={film}/><div><p className="eyebrow">{rate?'Rate film':'Film options'}</p>
     <h2 id="option-title">{film.title}</h2><p>{film.releaseYear}</p></div>
     <button className="dismiss" disabled={lib.busy} onClick={close} aria-label="Close">×</button></div>
-    {rate?<form onSubmit={e=>{e.preventDefault();if(rating.score!=null&&Number.isFinite(rating.score))void lib.change(film,'rate',rating.payload)}}>
+    {rate?<form onSubmit={e=>{e.preventDefault();void save()}}>
       <fieldset className="log-fields" disabled={lib.busy}>
         <p className="rate-caption">Saves to My Films without adding a diary entry.</p>
         <Rating rating={rating}/>
+        <DetailFields title="Film details" editor={editor}/>
+        {invalid&&<p role="alert">Shorten the format to 80 characters.</p>}
+        {rating.score===null&&initial.score!==null&&<p className="mode-note">Restore your rating to save details, or clear undated ratings separately.</p>}
         {row?.direct&&<button type="button" className="clear-direct" onClick={()=>{
-          if(window.confirm('Clear all undated ratings for this film? Diary ratings will stay.'))void lib.change(film,'clear')
+          if(window.confirm('Clear all undated ratings for this film? Saved film details and diary ratings will stay. Unsaved edits will be lost.'))void lib.change(film,'clear')
         }}>Clear undated ratings</button>}
       </fieldset>
-      <div className="log-bottom"><Private/><button className="commit" disabled={lib.busy||rating.score===null||!Number.isFinite(rating.score)}>Save rating</button></div>
+      <div className="log-bottom"><Private/><button className="commit" disabled={!canSave}>{changed&&!saveScore?'Save details':'Save rating'}</button></div>
     </form>:<div className="film-actions option-list"><Actions film={film} compact/></div>}
     {error&&<p className="library-error" role="alert">{error}</p>}
   </dialog>
@@ -149,6 +169,8 @@ export function Personal({film}:{film:Film}){
   }
   return <div className="personal-film">
     {row?.score!=null&&<span>Your rating <b style={{color:ratingInk(row.score,row.breakdown)}}>{row.score.toFixed(1)}</b> / 10</span>}
+    {row?.details&&Object.keys(row.details).length>0&&
+      <button disabled={lib.busy} onClick={()=>lib.show(film,true)}>Edit film details</button>}
     {row?.watchedOn&&<button aria-expanded={open} onClick={()=>{if(!open&&!items.length&&!loading)void load();setOpen(!open)}}>
       My viewings {open?'−':'+'}</button>}
     {open&&<div className="viewing-list">

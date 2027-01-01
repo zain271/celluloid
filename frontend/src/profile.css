@@ -1,0 +1,189 @@
+/* Profile pages share a single layout, including the scaled editor proof. */
+.mast .profile { z-index:12; }
+.portrait,.face { border-radius:50%; display:inline-grid; place-items:center; flex:none; overflow:hidden;
+ width:34px; aspect-ratio:1; background:var(--gold); color:#142035; font-weight:600; line-height:1; }
+.portrait img,.face img { width:100%;height:100%;object-fit:cover; }
+.portrait.avatar-dusk { background:linear-gradient(155deg,transparent 64%,#232039 65%),
+ linear-gradient(25deg,transparent 39%,#2e334b 40% 49%,transparent 50%) bottom / 100% 45% no-repeat,
+ radial-gradient(circle at 57% 56%,#ffecb8 0 22%,transparent 23%),linear-gradient(#394572,#f39a7c 70%,#634452); }
+.portrait.avatar-moon { background:radial-gradient(circle at 62% 38%,#233754 0 28%,transparent 29%),
+ radial-gradient(circle at 49% 49%,#ffe8b1 0 30%,transparent 31%),#233754; }
+.portrait.avatar-frame { background:#875344;color:#ffeacd; }
+.portrait.avatar-frame svg {display:block;width:52%;height:52%}
+a.artist-link {color:inherit;text-decoration:underline;text-decoration-color:#fff3;text-underline-offset:4px}
+.folio,.profile-editor {width:min(100%,1140px); margin:14px auto 0; container-type:inline-size}
+.folio small,.profile-editor small,.folio time,.member-search small {color:var(--sky);font:400 .87rem/1.5 'DM Sans Variable',sans-serif}
+.folio h1,.profile-editor h1,.member-search h1 {font:400 clamp(2.1rem,5cqw,3.8rem)/1.16 var(--serif);letter-spacing:-.055em;margin:0}
+.profile-cover,.spotlight {position:relative;isolation:isolate;overflow:hidden;border-radius:16px;background:#192843}
+.profile-cover {height:clamp(168px,27cqw,330px);background:url('./last-light.svg') center 55% / cover}
+.profile-cover img,.spotlight>img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+/* Keep the contrast behind captions independent of the film texture. */
+.profile-cover:before,.spotlight:before,.profile-cover:after,.spotlight:after {
+ content:"";inset:0;position:absolute;z-index:-1;pointer-events:none
+}
+.profile-cover:before,.spotlight:before {background:url('./grain.svg');opacity:.13}
+.profile-cover:after {background:linear-gradient(0deg,#060f20d9,transparent 52%);opacity:.7}
+.profile-cover span {position:absolute;bottom:16px;right:22px;font-size:.78rem;text-shadow:0 1px 4px #000;max-width:55%;text-align:right}
+.by-member {position:relative;display:flex;align-items:center;gap:2.4cqw;padding:22px 3cqw 0}
+.by-member .portrait {width:clamp(86px,13cqw,150px);margin-top:-7cqw;align-self:flex-start;
+ border:5px solid #101d30;font:italic 400 clamp(2rem,6cqw,4rem)/1 var(--serif)}
+.profile-signature {flex:1;min-width:0}
+.profile-signature p,.biography div div {color:var(--sky);font-size:.9rem;margin-top:8px}
+.folio-btn {display:inline-flex;justify-content:center;align-items:center;padding:0 17px;min-height:44px;
+ font-weight:600;font-size:.91rem;border:1px solid #f7d39970;color:var(--gold);border-radius:9px}
+.biography {display:flex;align-items:center;gap:5cqw;padding:22px 3cqw 0}
+.biography>div {flex:1}
+.biography p,.spotlight div>p:last-child {white-space:pre-wrap;line-height:1.65}
+.biography div div,.shared-links,.artist-filters,.folio-tabs,.avatar-options,.edit-head,.edit-save {display:flex;flex-wrap:wrap;gap:10px 22px}
+.biography blockquote {margin:0;max-width:46%;font:italic 400 clamp(1.2rem,2cqw,1.6rem)/1.46 var(--serif);
+ padding-left:3cqw;border-left:1px solid #f7d3997a;text-wrap:pretty;color:#ffedce}
+.biography cite {display:block;font:400 .86rem/1.5 'DM Sans Variable',sans-serif;color:var(--sky);margin:10px 0 0}
+.biography:not(:has(p,span,a,blockquote)),.biography>div:not(:has(p,span,a)),.shared-links:empty {display:none}
+.biography>div:not(:has(p,span,a))+blockquote {max-width:90%}
+.numbers {margin-top:32px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--hair);
+ padding:24px 0;row-gap:25px}
+.numbers div {display:grid;place-items:center;gap:6px;padding:0 5px}
+.numbers div+div {border-left:1px solid var(--hair)}
+.numbers strong {font:400 clamp(1.5rem,3cqw,2.2rem)/1.1 var(--serif);letter-spacing:-.04em;color:var(--gold);text-align:center}
+.numbers span,.method,.start-folio p,.artist-page section>p,.member-search p {font-size:.9rem;color:var(--sky)}
+.shared-links {justify-content:center;padding:20px 0 0;gap:24px}
+.start-folio {margin:36px 0 0;padding:38px 4cqw;border-radius:14px;background:linear-gradient(110deg,#20334a,#131f32);text-align:center}
+.start-folio p,.artist-page section>p,.member-search p {margin:10px 0 18px}
+.folio-block {margin-top:clamp(44px,6.5cqw,76px);min-width:0}
+.folio-block h2 {display:flex;align-items:center;gap:20px;margin-bottom:28px}
+.folio-block h2:after {content:"";height:1px;background:var(--hair);flex:1}
+.spotlight {display:flex;align-items:center;gap:4cqw;padding:4cqw;color:var(--ivory);background:linear-gradient(120deg,#1d3149,#744939)}
+.spotlight:after {background:linear-gradient(100deg,#07101ef0,#07101ec7 55%,#07101e40);opacity:.95}
+.spotlight>.poster {width:20%;flex:none;box-shadow:0 10px 40px #0004}
+.spotlight>div {max-width:60%;text-shadow:0 1px 4px #060d19}
+.folio-kicker,.patterns dt,.edit-grid aside>p {font-size:.72rem;font-weight:700;letter-spacing:.16em;color:var(--gold);text-transform:uppercase}
+.spotlight h3 {font:400 clamp(2rem,5cqw,4rem)/1.15 var(--serif);letter-spacing:-.045em;margin:8px 0 14px}
+.spotlight svg {color:var(--gold)}
+.supporting {display:grid;grid-template-columns:repeat(5,1fr);gap:2cqw;margin-top:26px}
+.artists,.patterns {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5cqw}
+.artists {column-gap:6cqw}
+.artists h2 {margin-bottom:clamp(24px,3cqw,34px)}
+.artists section:only-child {grid-column:1/-1}
+.artists section>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 24px}
+.artists section:only-child>div {grid-template-columns:repeat(3,minmax(0,1fr))}
+.artists a,.credit-row,.sort-pick,.folio-search button {display:flex;align-items:center;gap:14px;color:var(--ivory)}
+.artists a {gap:16px;line-height:1.45}
+.artists a:hover,.credit-row:hover {color:var(--gold)}
+.face {width:clamp(50px,6cqw,70px);background:linear-gradient(150deg,#445975,#17253a);color:var(--ivory);font:italic 400 1.5rem var(--serif)}
+.genre-map {display:flex;align-items:center;gap:5%;margin-top:14px}
+.genre-map svg {width:48%;flex:none}
+.genre-map ol {flex:1;margin:0;padding:0 0 0 20px}
+.genre-map li {font-size:.91rem;padding:6px 0}
+.genre-map li::marker,.genre-map b {color:var(--gold)}
+.genre-map b {float:right;padding-left:6px}
+.patterns dl {margin:0;border-left:1px solid var(--hair);padding:0 0 0 5cqw}
+.patterns dd {font:400 1.45rem/1.4 var(--serif);margin:7px 0 22px}
+.patterns dd:last-child {margin-bottom:0}
+.decade-value {text-transform:none;font-variant-caps:normal}
+.decade-value span {font:.8em 'DM Sans Variable',sans-serif}
+.method {margin:15px 0;max-width:70ch}
+.method summary {cursor:pointer;color:var(--gold);padding:10px 0}
+.credit-row {border-bottom:1px solid var(--hair);min-height:64px;padding:10px 0}
+.credit-row .poster {width:40px;border-radius:5px;flex:none}
+.credit-row .no-art span {display:none}
+.credit-row span:nth-child(2),.member-search .credit-row span {flex:1}
+.credit-row time {flex:none}
+.credit-row b {min-width:3ch}
+.artist-page header {display:flex;gap:5cqw;align-items:center;padding:36px 0;border-block:1px solid var(--hair)}
+.artist-page header .face {width:22%;border-radius:12px;aspect-ratio:2/3;font-size:6cqw}
+.artist-page header p {max-width:68ch}
+.artist-page header h1 {margin:8px 0 16px}
+.artist-filters,.edit-head {justify-content:space-between;align-items:center}
+.member-search {max-width:640px;margin:5vw auto}
+.member-search input {margin:24px 0 10px}
+.profile-editor {padding-top:16px}
+.edit-head {margin:0 0 32px}
+.edit-head h1 {font-size:clamp(2rem,4cqw,3rem)}
+.edit-grid {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5%}
+.edit-grid aside {align-self:start;position:sticky;top:16px;max-height:calc(100svh - 128px);overflow:auto;padding-right:10px;scrollbar-width:thin}
+.edit-grid aside .folio {padding-bottom:15px}
+.edit-grid aside .profile-cover {min-height:120px}
+.folio-tabs {border-bottom:1px solid var(--hair);gap:0 clamp(10px,2cqw,26px)}
+.folio-tabs button {font-size:clamp(.82rem,1.6cqw,.96rem);color:var(--sky);font-weight:550;border-bottom:2px solid transparent}
+.folio-tabs button[aria-pressed=true] {color:var(--gold);border-color:var(--gold)}
+.edit-fields,.edit-group {margin:26px 0 40px}
+.profile-editor h3 {font:400 1.55rem/1.4 var(--serif);margin:28px 0 12px}
+.profile-editor textarea,.profile-editor input:not([type=range],[type=checkbox]) {display:block;width:100%;border-radius:9px;
+ font:400 1rem/1.55 'DM Sans Variable',sans-serif;padding:11px 13px;resize:vertical;color:var(--ivory);border:1px solid var(--line);
+ background:#091628;margin-top:7px;height:auto}
+.profile-editor small {display:block;margin-top:5px;font-size:.81rem}
+.profile-editor h3 small {display:inline;margin-left:8px}
+.profile-editor input[type=range],.profile-editor input[type=checkbox] {accent-color:var(--gold);padding:0;cursor:pointer}
+.share-choice {display:flex;align-items:start;gap:12px;cursor:pointer}
+.share-choice input {width:19px;min-height:19px;height:19px;flex:none;margin:2px 0}
+.share-choice:has(:disabled) {opacity:.62}
+.profile-editor button:disabled {cursor:default;opacity:.5}
+.avatar-options {gap:10px}
+.avatar-options button {display:flex;border:2px solid transparent;border-radius:50%;padding:3px}
+.avatar-options button[aria-pressed=true] {border-color:var(--gold)}
+.avatar-options .portrait {width:55px}
+.portrait-crop {width:min(400px,92vw);border:1px solid var(--line);border-radius:16px;background:var(--paper);padding:24px;color:var(--ivory)}
+.portrait-crop::backdrop {background:#050c17ce}
+.portrait-crop canvas {display:block;width:min(200px,42vw);margin:16px auto;border-radius:50%}
+.portrait-crop label,.portrait-crop>div {display:flex;gap:20px;align-items:center;justify-content:space-between;margin:10px 0}
+.portrait-crop input {width:55%}
+.sort-pick,.folio-search button {gap:8px;border-bottom:1px solid var(--hair);padding:8px 0}
+.sort-pick span:nth-last-child(4),.sort-pick>span:first-child:not(.face),.folio-search button span:nth-child(2) {flex:1}
+.sort-pick button {min-width:35px;font-size:1rem}
+.sort-pick .face,.folio-search .face {width:40px}
+.folio-search {margin-top:16px}
+.folio-search>div {border-radius:10px;background:#172941;max-height:290px;overflow:auto;padding:0 14px}
+.folio-search button {width:100%;text-align:left}
+.folio-search button:hover {background:#213752}
+.edit-group p,.folio-search p {margin:10px 0;color:var(--sky);font-size:.9rem}
+.edit-save {justify-content:end;align-items:center;position:sticky;bottom:0;background:#0c1728f7;
+ padding:16px 0;border-top:1px solid var(--line);margin-top:24px;z-index:2}
+.edit-save p {flex:1;color:var(--coral);font-size:.9rem}
+.catalogue .primary-save {background:var(--gold);color:#101929;font-weight:700}
+.catalogue .primary-save:hover {background:#ffe3b1;color:#07111d}
+@container (max-width:780px) {
+ .artists,.patterns {grid-template-columns:1fr;gap:0}
+ .patterns dl {border:0;padding:26px 0 0}
+ .artists section:only-child>div {grid-template-columns:1fr 1fr}
+ .genre-map {max-width:510px}
+ .edit-grid {display:block}
+ .edit-grid aside {display:none}
+ .edit-save p {flex-basis:100%}
+ .supporting {grid-template-columns:repeat(3,1fr);gap:16px}
+}
+@container (max-width:580px) {
+ .by-member {flex-wrap:wrap;gap:12px;padding:0 0 0}
+ .by-member .portrait {margin:-39px 0 0 10px}
+ .by-member .profile-signature {order:3;flex:1 1 100%}
+ .by-member .folio-btn {margin:10px 0 0 auto}
+ .biography {display:block;padding:14px 0 0}
+ .biography blockquote {max-width:none;margin-top:18px}
+ .numbers {grid-template-columns:1fr 1fr}
+ .numbers div:nth-child(3) {border-left:0}
+ .spotlight {display:block;padding:62px 20px 24px}
+ .spotlight>div {max-width:100%}
+ .spotlight>.poster {display:none}
+ .spotlight:after {background:linear-gradient(0deg,#07101efc 5%,#07101eab 72%,#07101e33)}
+ .artists section>div {gap:21px 16px}
+ .artists a {font-size:.9rem;gap:11px}
+ .artists .face {width:39px}
+ .profile-cover span {bottom:10px;right:12px}
+ .credit-row {font-size:.9rem;gap:9px}
+ .credit-row time {font-size:.75rem}
+ .artist-page header {align-items:start}
+ .artist-page header h1 {font-size:1.9rem}
+ .folio-kicker,.patterns dt {font-size:.68rem}
+ .supporting .film-title,.genre-map li {font-size:.8rem}
+}
+@media(max-width:480px){
+ .edit-head {gap:12px;margin-bottom:20px}
+ .edit-head .folio-btn {padding:0 10px;font-size:.8rem}
+ .folio-tabs {justify-content:space-between}
+ .profile-editor .folio-tabs button {font-size:.83rem}
+ .sort-pick {gap:5px}
+}
+.profile-editor :is(input,textarea,button) {scroll-margin-block:90px}
+
+.profile-cover.film-cover {background:linear-gradient(130deg,#233750,#674946)}
+.portrait,.face {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.profile-editor input:disabled {opacity:.65}

@@ -1,3 +1,5 @@
+import {Profiles} from './Profiles'
+import {MenuAvatar} from './ProfileView'
 import {Collection, Actions, Personal, useLibrary} from './Collection'
 import {Explore, GroupView} from './Explore'
 import {Library, language} from './Library'
@@ -42,8 +44,12 @@ function Search({initial, navigate}: {initial: string; navigate: (url: string) =
 function Release({film, context, onLogin, handle}: {handle?: string; film: Details; context: string; onLogin?: () => void}) {
   const lib=useLibrary()
   const m=film.metadata
-  const directors = film.credits.filter(c => c.role === 'Director').map(c => c.name)
+  const directors = film.credits.filter(c => c.role === 'Director')
   const actors = film.credits.filter(c => c.role !== 'Director')
+  function names(items:Details['credits'],type:string){
+    return items.map((c,i)=><span key={i}>{i>0?(type==='actors'?', ':' & '):''}
+      {c.personId?<a className="artist-link" href={scoped('/people/'+c.personId+'?role='+type)}>{c.name}</a>:c.name}</span>)
+  }
   const meta = [film.releaseYear, runtime(film.runtimeMinutes), film.genres.join(', ')].filter(Boolean)
   return <>
     <article className="release">
@@ -51,7 +57,7 @@ function Release({film, context, onLogin, handle}: {handle?: string; film: Detai
         onError={e => {e.currentTarget.hidden = true}}/>}
       <Poster film={film}/>
       <div className="film-copy">
-        {directors.length > 0 && <p className="byline">Directed by {directors.join(' & ')}</p>}
+        {directors.length > 0 && <p className="byline">Directed by {names(directors,'directors')}</p>}
         <h1>{film.title}</h1>
         {m.originalTitle&&m.originalTitle!==film.title&&<p className="original">{m.originalTitle}</p>}
         {meta.length > 0 && <p className="metadata">{meta.join('  ·  ')}</p>}
@@ -60,7 +66,7 @@ function Release({film, context, onLogin, handle}: {handle?: string; film: Detai
           <span>{[language(m.language),m.countries.join(', ')].filter(Boolean).join(' · ')}</span>
         </div>
         <p className="synopsis">{film.synopsis ?? 'No synopsis available.'}</p>
-        {actors.length > 0 && <p className="cast"><strong>Cast</strong> {actors.map(c => c.name).join(', ')}</p>}
+        {actors.length > 0 && <p className="cast"><strong>Cast</strong> {names(actors,'actors')}</p>}
         <div className="film-actions">
           {handle && <LogAction handle={handle} film={film} refresh={lib!.refresh}/>}
           {handle&&<Actions film={film}/>}
@@ -135,6 +141,7 @@ export default function Catalogue(props: Props) {
   const [url, setUrl] = useState(location.href)
   const route = readRoute(new URL(url))
   const current=new URL(url)
+  const profiles=/^\/(profile(\/[^/]+)?|edit-profile|members|people\/\d+)$/.test(current.pathname.replace(/^\/demo\//,'/'))
   const queue=current.pathname===scoped('/watchlist')
   const library=queue||current.pathname===scoped('/my-films')
   const shelf=current.searchParams.get('shelf')
@@ -154,7 +161,7 @@ export default function Catalogue(props: Props) {
     return () => {window.removeEventListener('popstate', pop); document.removeEventListener('click', outside)}
   }, [])
   useEffect(() => {
-    document.title = (library?(queue?'Watchlist':'My Films'):diary ? 'Diary' : route.credits ? 'Credits' : route.query || 'Explore') + ' · Celluloid'
+    if (!profiles) document.title = (library?(queue?'Watchlist':'My Films'):diary ? 'Diary' : route.credits ? 'Credits' : route.query || 'Explore') + ' · Celluloid'
   }, [diary, url, route.credits, route.query])
   function navigate(path: string) {
     if (menu.current) menu.current.open = false
@@ -169,7 +176,7 @@ export default function Catalogue(props: Props) {
   }
   function click(e: MouseEvent) {
     const link = (e.target as Element).closest('a')
-    if (!link || link.origin !== location.origin || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.button !== 0) return
+    if (!link || link.target==='_blank' || link.origin !== location.origin || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.button !== 0) return
     e.preventDefault()
     navigate(link.pathname + link.search)
   }
@@ -178,19 +185,21 @@ export default function Catalogue(props: Props) {
     <header className="mast">
       <a className="wordmark" href={scoped('/films')}>Celluloid</a>
       <nav aria-label="Main">
-        <a className="browse" href={scoped('/films')} aria-current={!diary&&!library&&!route.credits ? 'page' : undefined}>Explore</a>
+        <a className="browse" href={scoped('/films')} aria-current={!profiles&&!diary&&!library&&!route.credits ? 'page' : undefined}>Explore</a>
         {props.handle&&<a className="browse" href={scoped('/my-films')} aria-current={library&&!queue?'page':undefined}>My Films</a>}
         {props.handle && <a className="browse" href={scoped('/diary')} aria-current={diary ? 'page' : undefined}>Diary</a>}
         {props.handle&&<a className="browse" href={scoped('/watchlist')} aria-current={queue?'page':undefined}>Watchlist</a>}
-        {props.demoMinutes !== undefined ? null : props.handle ? <details ref={menu} onKeyDown={e => {
+        {props.handle ? <details ref={menu} onKeyDown={e => {
           if (e.key === 'Escape' && menu.current) {menu.current.open = false; menu.current.querySelector('summary')?.focus()}
         }}>
-          <summary aria-label={'Account for @' + props.handle}><span className="initial">{props.handle[0].toUpperCase()}</span>
-            <span className="member">@{props.handle}</span><Icon name="down"/></summary>
+          <summary aria-label={'Account for @' + props.handle}><MenuAvatar key={props.handle} handle={props.handle}/>
+            <span className="member">{props.demoMinutes===undefined?'@'+props.handle:'Profile'}</span><Icon name="down"/></summary>
           <div className="profile">
-            <strong>@{props.handle}</strong>
+            <strong>{props.demoMinutes===undefined?'@'+props.handle:'Demo diary'}</strong>
+            <a href={scoped('/profile')}>My profile <Icon name="arrow"/></a>
+            {props.demoMinutes===undefined&&<a href={scoped('/members')}>Find members <Icon name="arrow"/></a>}
             <a href={scoped('/credits')}>About &amp; credits <Icon name="arrow"/></a>
-            <button className="signout" onClick={props.signOut} disabled={props.busy}>Sign out</button>
+            {props.demoMinutes===undefined&&<button className="signout" onClick={props.signOut} disabled={props.busy}>Sign out</button>}
           </div>
         </details> : <button className="signin" onClick={props.signIn}>Sign in <Icon name="arrow"/></button>}
       </nav>
@@ -204,7 +213,8 @@ export default function Catalogue(props: Props) {
       {diary ? props.handle ? <Diary key={url} handle={props.handle} url={url}/> :
         <div className="catalogue-message"><h1>Private diary</h1><button onClick={props.signIn}>Sign in to view your diary</button></div>
         : route.credits ? <Credits/> : <Collection key={url+'|'+props.handle} handle={props.handle} hydrate={library}>
-          {library ? props.handle?<Library queue={queue}/>:<div className="catalogue-message"><h1>Private collection</h1>
+          {profiles?<Profiles handle={props.handle} url={current} login={props.signIn}/>:
+          library ? props.handle?<Library queue={queue}/>:<div className="catalogue-message"><h1>Private collection</h1>
             <button onClick={props.signIn}>Sign in to view your films</button></div>:<>
             {route.id?<a className="back" href={scoped(back)}><Icon name="back"/>
               {route.query?'Back to results':shelf?'Back to collection':back==='/watchlist'?'Watchlist':back==='/my-films'?'My Films':'Back to films'}</a>:

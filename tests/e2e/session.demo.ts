@@ -53,6 +53,15 @@ test('separate visitors, CSRF, disabled accounts and stale reset protection', as
     const first = await (await request.post(api+'demo',{headers:await csrf(request)})).json()
     const second = await (await other.post(api+'demo',{headers:await csrf(other)})).json()
     expect(first.handle).not.toBe(second.handle)
+    // Reuse these sessions to exercise profile isolation within the demo start quota.
+    const profile = api+'profiles/'+first.handle
+    const {settings} = await (await request.get(profile)).json()
+    const edit = {handle:first.handle,revision:0,settings:{...settings,name:'Temporary'},visible:false}
+    const identity = {...await csrf(request),'X-Expected-Handle':first.handle}
+    expect((await request.put(api+'profiles',{headers:identity,data:{...edit,visible:true}})).status()).toBe(403)
+    expect((await request.put(api+'profiles',{headers:identity,data:edit})).ok()).toBeTruthy()
+    expect((await request.get(api+'profiles?query=d_')).status()).toBe(404)
+    expect((await other.get(profile)).status()).toBe(404)
     expect((await (await request.post(api+'demo',{headers:await csrf(request)})).json()).handle).toBe(first.handle)
     const path = api+'viewings'
     const saved = await request.post(path,{headers:{...await csrf(request),'Idempotency-Key':randomUUID()},
@@ -139,8 +148,12 @@ test('demo watchlist and ratings stay isolated and are erased on reset',async({p
   await page.getByRole('button',{name:'Options for Last Light'}).click()
   await page.getByRole('button',{name:'Rate film',exact:true}).click()
   await page.getByLabel('Quick score',{exact:true}).fill('8.2')
+  await page.getByLabel('Private note').fill('Temporary film note')
   await page.getByRole('button',{name:'Save rating'}).click()
   await expect(page.getByText('What’s next?')).toBeVisible()
+  expect(await (await page.request.get(api+'library')).json()).toMatchObject([
+    {score:8.2,watchedOn:null,details:{note:'Temporary film note'}},
+  ])
   await page.getByRole('button',{name:'End demo',exact:true}).click()
   await page.getByText('Erase & end demo').click()
   await page.getByRole('button',{name:'Try demo'}).click()
