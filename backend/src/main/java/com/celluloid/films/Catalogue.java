@@ -48,7 +48,8 @@ final class Catalogue {
                    Integer runtimeMinutes, String synopsis, List<String> genres,
                    List<Credit> credits, List<Film> related, Metadata metadata) {}
     record Metadata(String originalTitle, String releaseDate, String language, List<String> countries,
-                    List<String> genres, List<String> directors, List<String> actors, Double average, int votes) {}
+                    List<String> genres, List<String> directors, List<String> actors, Double average, int votes,
+                    String backdrop, List<Artist> artists) {}
 
     String metadata(Details film) {
         return mapper.writeValueAsString(film.metadata());
@@ -132,15 +133,20 @@ final class Catalogue {
         }
         List<Credit> credits = new ArrayList<>();
         var people = data.path("credits");
+        var artists = new ArrayList<Artist>();
         for (var person : people.path("crew")) {
             String name = text(person, "name");
-            if (name != null && "Director".equals(text(person, "job"))) credits.add(new Credit(name, "Director", person.path("id").intValue(0)));
+            if (name != null && "Director".equals(text(person, "job"))) {
+                credits.add(new Credit(name, "Director", person.path("id").intValue(0)));
+                if (person.path("id").intValue(0)>0 && !adult(person)) artists.add(artist(person));
+            }
         }
         var actors = new ArrayList<String>();
         for (var person : people.path("cast")) {
             String name = text(person, "name");
             if (name == null) continue;
             actors.add(name);
+            if (actors.size()<=24 && person.path("id").intValue(0)>0 && !adult(person)) artists.add(artist(person));
             if (actors.size() > 6) continue;
             String role = text(person, "character");
             credits.add(new Credit(name, role == null ? "Cast" : role, person.path("id").intValue(0)));
@@ -154,13 +160,34 @@ final class Catalogue {
         int votes = data.path("vote_count").intValue(0);
         var metadata = new Metadata(text(data,"original_title"), text(data,"release_date"), text(data,"original_language"),
                 countries, genres, credits.stream().filter(c -> c.role().equals("Director")).map(Credit::name).toList(),
-                actors, votes > 0 && data.path("vote_average").isNumber() ? data.path("vote_average").doubleValue() : null, votes);
+                actors, votes > 0 && data.path("vote_average").isNumber() ? data.path("vote_average").doubleValue() : null, votes,
+                image(data,"backdrop_path","w1280"), artists);
         return new Details(id, film.title(), film.releaseYear(), film.posterUrl(),
                 image(data, "backdrop_path", "w1280"), runtime > 0 ? runtime : null,
                 text(data, "overview"), genres, credits, list(data.path("recommendations").path("results"), id, 6), metadata);
     }
 
     record Artist(int id, String name, String image, String department) {}
+    record Portraits(List<Artist> directors, List<Artist> actors) {}
+
+    Portraits portraits(int id) {
+        var data = get("/movie/" + id + "?language=en-US&append_to_response=credits", deadline(), true);
+        if (adult(data)) throw new Missing();
+        if (data.path("id").intValue(0) != id) throw new Unavailable();
+        var credits = data.path("credits");
+        return new Portraits(credited(credits.path("crew"), true), credited(credits.path("cast"), false));
+    }
+
+    private List<Artist> credited(JsonNode credits, boolean directors) {
+        var results = new ArrayList<Artist>();
+        for (var item : credits) {
+            if (directors && !"Director".equals(text(item,"job"))) continue;
+            if (item.path("id").intValue(0)>0 && text(item,"name")!=null && !adult(item))
+                results.add(artist(item));
+        }
+        return List.copyOf(results);
+    }
+
     record Biography(Artist person, String biography, List<Film> directed, List<Film> acted) {}
 
     private Artist artist(JsonNode node) {

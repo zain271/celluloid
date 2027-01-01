@@ -46,7 +46,7 @@ class AccountSecurity {
                     auth
                         .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
                         // Only the SPA shell is public. Diary API calls still require a session.
-                        .requestMatchers(HttpMethod.GET, "/", "/films", "/films/*", "/diary", "/my-films", "/watchlist", "/credits", "/profile", "/edit-profile", "/members", "/profile/*", "/people/*", "/index.html", "/assets/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/", "/films", "/films/*", "/diary", "/my-films", "/watchlist", "/analytics", "/credits", "/profile", "/edit-profile", "/members", "/profile/*", "/people/*", "/index.html", "/assets/**").permitAll()
                         .requestMatchers("/api/v1/profiles", "/api/v1/profiles/**").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/people/**", "/api/v1/films", "/api/v1/films/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health/**", "/api/v1/session/csrf", "/api/v1/access").permitAll()

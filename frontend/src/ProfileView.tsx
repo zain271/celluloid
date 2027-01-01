@@ -413,6 +413,7 @@ export function ProfileView({ data, preview = false }: { data: Profile; preview?
         )}
       </div>
       {stats && <Numbers stats={stats} />}
+      {owner && !preview && <a className="full-insights" href={scoped('/analytics')}>View full analytics →</a>}
       {visible && !preview && (
         <div className="shared-links">
           {(['films', 'diary', 'watchlist'] as const).map(

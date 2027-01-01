@@ -1,3 +1,5 @@
+import './analytics.css'
+import {lazy,Suspense} from 'react'
 import {Profiles} from './Profiles'
 import {MenuAvatar} from './ProfileView'
 import {Collection, Actions, Personal, useLibrary} from './Collection'
@@ -142,6 +144,7 @@ export default function Catalogue(props: Props) {
   const route = readRoute(new URL(url))
   const current=new URL(url)
   const profiles=/^\/(profile(\/[^/]+)?|edit-profile|members|people\/\d+)$/.test(current.pathname.replace(/^\/demo\//,'/'))
+  const analytics=current.pathname===scoped('/analytics')
   const queue=current.pathname===scoped('/watchlist')
   const library=queue||current.pathname===scoped('/my-films')
   const shelf=current.searchParams.get('shelf')
@@ -161,7 +164,7 @@ export default function Catalogue(props: Props) {
     return () => {window.removeEventListener('popstate', pop); document.removeEventListener('click', outside)}
   }, [])
   useEffect(() => {
-    if (!profiles) document.title = (library?(queue?'Watchlist':'My Films'):diary ? 'Diary' : route.credits ? 'Credits' : route.query || 'Explore') + ' · Celluloid'
+    if (!profiles) document.title = (analytics?'In Retrospect':library?(queue?'Watchlist':'My Films'):diary ? 'Diary' : route.credits ? 'Credits' : route.query || 'Explore') + ' · Celluloid'
   }, [diary, url, route.credits, route.query])
   function navigate(path: string) {
     if (menu.current) menu.current.open = false
@@ -185,10 +188,11 @@ export default function Catalogue(props: Props) {
     <header className="mast">
       <a className="wordmark" href={scoped('/films')}>Celluloid</a>
       <nav aria-label="Main">
-        <a className="browse" href={scoped('/films')} aria-current={!profiles&&!diary&&!library&&!route.credits ? 'page' : undefined}>Explore</a>
+        <a className="browse" href={scoped('/films')} aria-current={!analytics&&!profiles&&!diary&&!library&&!route.credits ? 'page' : undefined}>Explore</a>
         {props.handle&&<a className="browse" href={scoped('/my-films')} aria-current={library&&!queue?'page':undefined}>My Films</a>}
         {props.handle && <a className="browse" href={scoped('/diary')} aria-current={diary ? 'page' : undefined}>Diary</a>}
         {props.handle&&<a className="browse" href={scoped('/watchlist')} aria-current={queue?'page':undefined}>Watchlist</a>}
+        {props.handle&&<a className="browse" href={scoped('/analytics')} aria-current={analytics?'page':undefined}>Analytics</a>}
         {props.handle ? <details ref={menu} onKeyDown={e => {
           if (e.key === 'Escape' && menu.current) {menu.current.open = false; menu.current.querySelector('summary')?.focus()}
         }}>
@@ -210,7 +214,10 @@ export default function Catalogue(props: Props) {
     </aside>}
     {props.error && <p role="alert">{props.error}</p>}
     <main ref={main} tabIndex={-1}>
-      {diary ? props.handle ? <Diary key={url} handle={props.handle} url={url}/> :
+      {analytics ? props.handle ?
+        <Suspense fallback={<p role="status">Loading analytics…</p>}><Analytics key={props.handle} handle={props.handle}/></Suspense> :
+        <div className="catalogue-message"><h1>Private analytics</h1><button onClick={props.signIn}>Sign in to view analytics</button></div>
+        : diary ? props.handle ? <Diary key={url} handle={props.handle} url={url}/> :
         <div className="catalogue-message"><h1>Private diary</h1><button onClick={props.signIn}>Sign in to view your diary</button></div>
         : route.credits ? <Credits/> : <Collection key={url+'|'+props.handle} handle={props.handle} hydrate={library}>
           {profiles?<Profiles handle={props.handle} url={current} login={props.signIn}/>:
@@ -228,3 +235,5 @@ export default function Catalogue(props: Props) {
     <footer><span>Film data and images from TMDB</span><a href={scoped('/credits')}>Credits</a></footer>
   </div>
 }
+
+const Analytics=lazy(()=>import('./Analytics'))
