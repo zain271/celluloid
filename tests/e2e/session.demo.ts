@@ -154,9 +154,15 @@ test('demo watchlist and ratings stay isolated and are erased on reset',async({p
   expect(await (await page.request.get(api+'library')).json()).toMatchObject([
     {score:8.2,watchedOn:null,details:{note:'Temporary film note'}},
   ])
+  const analytics=page.getByRole('link',{name:'Analytics'})
+  await analytics.click()
+  await expect(page).toHaveURL(/demo\/analytics/)
+  await expect(page.locator('.ra-metrics').first().locator('dd')).toHaveText(['1','0','1h 38m','8.2'])
   await page.getByRole('button',{name:'End demo',exact:true}).click()
   await page.getByText('Erase & end demo').click()
   await page.getByRole('button',{name:'Try demo'}).click()
   await expect(page.getByRole('searchbox')).toBeVisible()
   expect(await (await page.request.get(api+'library')).json()).toEqual([])
+  await analytics.click()
+  await expect(page.getByText('Your first film starts here')).toBeVisible()
 })

@@ -32,6 +32,16 @@ public class ProfileCatalogue {
         catch (Catalogue.Unavailable e) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE); }
     }
 
+    private final Cache<Integer, Catalogue.Portraits> portraits = cache();
+
+    @GetMapping("/credits/{id}")
+    Catalogue.Portraits credits(@PathVariable int id) {
+        if (id<1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        try { return portraits.get(id, source::portraits); }
+        catch (Catalogue.Missing e) { throw new ResponseStatusException(HttpStatus.NOT_FOUND); }
+        catch (Catalogue.Unavailable e) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE); }
+    }
+
     @GetMapping("/{id}")
     Catalogue.Biography biography(@PathVariable int id) {
         if (id<1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);

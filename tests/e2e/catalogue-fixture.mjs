@@ -59,6 +59,9 @@ createServer((req, res) => {
   if (pathname === '/3/movie/72001') return reply({...movie(72001,'Sparse'), runtime:0, overview:' '})
   const current = all.find(f => pathname === '/3/movie/' + f.id)
   if (!current) return reply({}, 404)
+  if (params.get('append_to_response') === 'credits') return reply({...current,credits:{
+    crew:[{...artists[0],job:'Director',profile_path:'/director.jpg'}],
+    cast:[{...artists[1],profile_path:'/actor.jpg'}]}})
   if (params.get('append_to_response') !== 'credits,recommendations') return reply({},400)
   return reply({...current, vote_average:8.23,vote_count:617,original_language:'fr',production_countries:[{name:'Canada'}], poster_path:'/test.jpg', backdrop_path:'/scene.jpg', runtime:98, overview:'A projectionist returns to the coast for a final screening.',
     genres:[{name:'Drama'}], credits:{crew:[{id:8101,name:'Jo Bell',job:'Director'}],cast:[{id:8102,name:'Mira Rose',character:'Lou'}]},

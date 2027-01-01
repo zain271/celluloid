@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Celluloid private diary API
-  version: 0.8.0
+  version: 0.9.0
   description: Private diary with Quick Score and weighted ratings. All film IDs and examples are
     synthetic. Account and catalogue operations run locally. The diary API supports private creation, reading, correction and deletion.
 servers:
@@ -90,6 +90,18 @@ paths:
         - {in: query, name: query, required: true, schema: {type: string, maxLength: 100}}
       responses:
         '200': {description: Matching catalogue people.}
+  /people/credits/{id}:
+    get:
+      tags: [Profiles]
+      operationId: filmPortraitCredits
+      security: []
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: integer, minimum: 1}}
+      responses:
+        '200': {description: Director and cast lists with TMDB person IDs and available portraits for this film.}
+        '400': {description: Invalid film ID.}
+        '404': {description: Film unavailable.}
+        '503': {description: Catalogue temporarily unavailable.}
   /people/{id}:
     get:
       tags: [Profiles]
@@ -168,6 +180,43 @@ paths:
                 type: array
                 items: {$ref: '#/components/schemas/LibraryTitle'}
         '401': {description: Sign in again}
+  /library/analytics:
+    get:
+      operationId: analyticsSnapshot
+      summary: Return the signed-in viewer’s films and dated activity for private analytics
+      parameters:
+        - {in: header, name: X-Expected-Handle, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: All watched films and visits in stable rating-write order. Notes are omitted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [films, visits]
+                properties:
+                  films:
+                    type: array
+                    items:
+                      allOf:
+                        - {$ref: '#/components/schemas/AnalyticsRow'}
+                        - type: object
+                          properties:
+                            title: {type: string}
+                            posterUrl: {type: [string, 'null']}
+                            runtimeMinutes: {type: [integer, 'null']}
+                            releaseYear: {type: [integer, 'null']}
+                            metadata: {anyOf: [{$ref: '#/components/schemas/Metadata'}, {type: 'null'}]}
+                  visits:
+                    type: array
+                    items:
+                      allOf:
+                        - {$ref: '#/components/schemas/AnalyticsRow'}
+                        - type: object
+                          properties:
+                            day: {$ref: '#/components/schemas/Date'}
+        '400': {description: Missing expected handle}
+        '401': {description: Sign in again or reload an outdated session}
   /library/{id}/{action}:
     put:
       operationId: updateLibrary
@@ -1219,9 +1268,32 @@ components:
         hasMore:
           type: boolean
 
+    AnalyticsRow:
+      type: object
+      properties:
+        tmdbId: {$ref: '#/components/schemas/TmdbId'}
+        score: {$ref: '#/components/schemas/Score'}
+        aspects: {anyOf: [{$ref: '#/components/schemas/Aspects'}, {type: 'null'}]}
+        details:
+          type: object
+          additionalProperties: false
+          properties:
+            mood: {type: [string, 'null']}
+            format: {type: [string, 'null']}
+            cut: {type: [string, 'null']}
     Metadata:
       type: object
       properties:
+        backdrop: {type: [string, 'null']}
+        artists:
+          type: [array, 'null']
+          items:
+            type: object
+            properties:
+              id: {type: integer}
+              name: {type: string}
+              image: {type: [string, 'null']}
+              department: {type: [string, 'null']}
         originalTitle: {type: [string, 'null']}
         releaseDate: {type: [string, 'null']}
         language: {type: [string, 'null']}
